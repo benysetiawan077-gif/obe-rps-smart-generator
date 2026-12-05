@@ -1,0 +1,118 @@
+import { useCallback, useEffect, useState } from "react";
+import { Navigate } from "react-router-dom";
+import { Loader2, Plug, Plus, Trash2 } from "lucide-react";
+import { toast } from "sonner";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
+import { Switch } from "@/components/ui/switch";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import { Field } from "@/components/editor/fields";
+import { errMsg, useApi, useMe } from "@/lib/api";
+
+const Card = ({ title, children, desc }) => (
+  <div className="bg-white rounded-xl border p-5 sm:p-6 space-y-4">
+    <div><h2 className="font-serif-display font-bold text-[#7F0020]">{title}</h2>{desc && <p className="text-xs text-[#6B7280] mt-1">{desc}</p>}</div>
+    {children}
+  </div>
+);
+
+const Users = () => {
+  const api = useApi();
+  const [d, setD] = useState({ users: [], roles: [] });
+  const load = useCallback(() => api.get("/users").then((r) => setD(r.data)), [api]);
+  useEffect(() => { load(); }, [load]);
+  const change = async (u, role) => { try { await api.patch(`/users/${u.user_id}/role`, { role }); toast.success("Peran diperbarui"); load(); } catch (e) { toast.error(errMsg(e)); } };
+  return (
+    <Card title="Pengguna" desc="Setiap dosen memiliki ruang kerja pribadi. Administrator hanya mengelola konfigurasi aplikasi.">
+      <div className="divide-y">{d.users.map((u) => (
+        <div key={u.user_id} className="flex items-center justify-between py-2.5 gap-3" data-testid="admin-user-row">
+          <div className="min-w-0"><p className="text-sm font-medium truncate">{u.name || u.email || u.user_id}</p><p className="text-xs text-[#6B7280] truncate">{u.email}</p></div>
+          <Select value={u.role} onValueChange={(v) => change(u, v)}><SelectTrigger className="w-36 bg-white" data-testid="admin-role-select"><SelectValue /></SelectTrigger>
+            <SelectContent>{d.roles.map((r) => <SelectItem key={r} value={r}>{r === "admin" ? "Administrator" : "Dosen"}</SelectItem>)}</SelectContent></Select>
+        </div>
+      ))}</div>
+    </Card>
+  );
+};
+
+export default function AdminSettings() {
+  const api = useApi();
+  const me = useMe();
+  const [s, setS] = useState(null);
+  const [key, setKey] = useState("");
+  const [ov, setOv] = useState(null);
+  const [testing, setTesting] = useState(false);
+  const [customModel, setCustomModel] = useState("");
+  useEffect(() => {
+    if (me?.role !== "admin") return;
+    api.get("/admin/settings").then((r) => setS(r.data));
+    api.get("/admin/overview").then((r) => setOv(r.data));
+  }, [api, me?.role]);
+  if (me?.role && me.role !== "admin") return <Navigate to="/" replace />;
+  if (!s) return <div className="h-[60vh] grid place-items-center"><Loader2 className="w-6 h-6 animate-spin text-[#7F0020]" /></div>;
+
+  const save = async (extra = {}) => {
+    try {
+      const body = { gemini_model: s.gemini_model, available_models: s.available_models, temperature: Number(s.temperature), daily_quota_per_user: Number(s.daily_quota_per_user),
+        max_retries: Number(s.max_retries), sks: Object.fromEntries(Object.entries(s.sks).map(([k, v]) => [k, Number(v)])), regulations: s.regulations, ...extra };
+      if (key.trim()) body.gemini_api_key = key.trim();
+      const { data } = await api.put("/admin/settings", body);
+      setS(data); setKey(""); toast.success("Pengaturan tersimpan"); me.reload();
+    } catch (e) { toast.error(errMsg(e)); }
+  };
+  const test = async () => {
+    setTesting(true);
+    try { const { data } = await api.post("/admin/test-ai"); data.ok ? toast.success(`Koneksi berhasil (${data.model})`) : toast.error(data.error); } catch (e) { toast.error(errMsg(e)); } finally { setTesting(false); }
+  };
+  const setReg = (i, patch) => setS({ ...s, regulations: s.regulations.map((r, n) => (n === i ? { ...r, ...patch } : r)) });
+
+  return (
+    <div className="p-4 sm:p-8 max-w-5xl mx-auto space-y-6">
+      <div><h1 className="font-serif-display text-3xl font-bold">Pengaturan Sistem</h1><p className="text-sm text-[#6B7280] mt-1">Konfigurasi integrasi Gemini AI, kuota, beban SKS, dan acuan regulasi.</p></div>
+      {ov && <div className="grid grid-cols-2 sm:grid-cols-5 gap-3" data-testid="admin-overview">{[["Pengguna", ov.users], ["RPS", ov.rps], ["Generasi AI", ov.ai_generations], ["Gagal AI", ov.ai_errors], ["Ekspor", ov.exports]].map(([l, v]) => <div key={l} className="bg-white rounded-xl border p-4"><p className="text-xs text-[#6B7280]">{l}</p><p className="font-serif-display text-2xl font-bold">{v}</p></div>)}</div>}
+      <Card title="Integrasi Google Gemini" desc="API Key disimpan di server dan tidak pernah dikirim ke browser pengguna.">
+        <div className="grid sm:grid-cols-2 gap-4">
+          <div className="space-y-1.5">
+            <Label className="text-xs font-semibold">API Key Gemini</Label>
+            <Input type="password" value={key} onChange={(e) => setKey(e.target.value)} placeholder={s.has_custom_key ? `Tersimpan: ${s.gemini_api_key_masked}` : s.has_env_key ? "Menggunakan kunci dari lingkungan server" : "Masukkan API Key"} className="bg-white" data-testid="gemini-api-key-input" />
+            <p className="text-[11px] text-[#6B7280]">Status: {s.has_custom_key ? "kunci kustom aktif" : s.has_env_key ? "kunci lingkungan server aktif" : "belum ada kunci"}{s.has_custom_key && <button className="ml-2 underline text-red-700" onClick={() => save({ clear_api_key: true })} data-testid="clear-api-key-btn">hapus kunci kustom</button>}</p>
+          </div>
+          <div className="space-y-1.5">
+            <Label className="text-xs font-semibold">Model Gemini</Label>
+            <Select value={s.gemini_model} onValueChange={(v) => setS({ ...s, gemini_model: v })}><SelectTrigger className="bg-white" data-testid="gemini-model-select"><SelectValue /></SelectTrigger>
+              <SelectContent>{s.available_models.map((m) => <SelectItem key={m} value={m}>{m}</SelectItem>)}</SelectContent></Select>
+            <div className="flex gap-2"><Input value={customModel} onChange={(e) => setCustomModel(e.target.value)} placeholder="Tambah nama model baru" className="bg-white text-sm" data-testid="custom-model-input" />
+              <Button variant="outline" size="sm" onClick={() => { if (customModel.trim()) { setS({ ...s, available_models: [...new Set([...s.available_models, customModel.trim()])], gemini_model: customModel.trim() }); setCustomModel(""); } }} data-testid="add-model-btn">Tambah</Button></div>
+          </div>
+          <Field label="Temperature (0–1)" value={s.temperature} onChange={(v) => setS({ ...s, temperature: v })} testid="temperature-input" />
+          <Field label="Kuota harian per dosen (permintaan)" type="number" value={s.daily_quota_per_user} onChange={(v) => setS({ ...s, daily_quota_per_user: v })} testid="quota-input" />
+          <Field label="Jumlah percobaan ulang saat gagal" type="number" value={s.max_retries} onChange={(v) => setS({ ...s, max_retries: v })} testid="retries-input" />
+        </div>
+        <div className="flex gap-2">
+          <Button className="bg-[#7F0020] hover:bg-[#5B0017]" onClick={() => save()} data-testid="save-settings-btn">Simpan Pengaturan</Button>
+          <Button variant="outline" onClick={test} disabled={testing} data-testid="test-ai-btn">{testing ? <Loader2 className="w-4 h-4 mr-1 animate-spin" /> : <Plug className="w-4 h-4 mr-1" />}Uji Koneksi</Button>
+        </div>
+      </Card>
+      <Card title="Konversi Beban Belajar per SKS (menit/minggu)" desc="Sesuaikan dengan ketentuan yang berlaku di perguruan tinggi Anda. Digunakan untuk kolom Alokasi Waktu (TM/PT/BM).">
+        <div className="grid grid-cols-2 sm:grid-cols-4 gap-4">
+          {[["tm", "Tatap Muka (TM)"], ["pt", "Penugasan Terstruktur (PT)"], ["bm", "Belajar Mandiri (BM)"], ["praktik", "Praktik / Praktikum"]].map(([k, l]) => <Field key={k} label={l} type="number" value={s.sks[k]} onChange={(v) => setS({ ...s, sks: { ...s.sks, [k]: v } })} testid={`sks-${k}-input`} />)}
+        </div>
+      </Card>
+      <Card title="Acuan Regulasi" desc="Judul regulasi aktif disertakan sebagai konteks AI. AI diinstruksikan tidak menyebut nomor pasal atau mengarang ketentuan.">
+        <div className="space-y-2">{s.regulations.map((r, i) => (
+          <div key={r.id || i} className="flex items-center gap-2" data-testid="regulation-row">
+            <Switch checked={r.active} onCheckedChange={(v) => setReg(i, { active: v })} />
+            <Input value={r.title} onChange={(e) => setReg(i, { title: e.target.value })} className="bg-white text-sm" />
+            <Button size="icon" variant="ghost" onClick={() => setS({ ...s, regulations: s.regulations.filter((_, n) => n !== i) })}><Trash2 className="w-4 h-4" /></Button>
+          </div>
+        ))}</div>
+        <div className="flex gap-2">
+          <Button variant="outline" size="sm" onClick={() => setS({ ...s, regulations: [...s.regulations, { title: "", active: true }] })} data-testid="add-regulation-btn"><Plus className="w-4 h-4 mr-1" />Tambah regulasi</Button>
+          <Button size="sm" className="bg-[#7F0020]" onClick={() => save()} data-testid="save-regulations-btn">Simpan</Button>
+        </div>
+      </Card>
+      <Users />
+    </div>
+  );
+}

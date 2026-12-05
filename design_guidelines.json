@@ -1,0 +1,197 @@
+{
+  "project_name": "OBE-RPS SMART GENERATOR",
+  "app_type": "saas_app",
+  "target_audience": "Dosen dan Pengelola Kurikulum Perguruan Tinggi di Indonesia (Program Sarjana S1, Magister S2, dan Doktor S3)",
+  "language": "id-ID",
+  "design_philosophy": {
+    "identity": "E1 Anti-AI Elite Academic Craft",
+    "emotional_tone": "Modern, Elegan, Profesional, Akademik Berwibawa, dan Intuitif",
+    "aesthetic_fusion": "Perpaduan Swiss Academic Precision + Royal Indonesian Heritage (Maroon & Emas) + Modern AI Copilot Utility",
+    "theme": "Light mode as primary for academic readability & paper-feel, with rich deep Maroon navigation and Gold accent triggers"
+  },
+  "colors": {
+    "palette": {
+      "primary_maroon": "#7F0020",
+      "primary_maroon_dark": "#5B0017",
+      "primary_maroon_light": "#9E1B32",
+      "primary_maroon_soft": "#FFF1F2",
+      "gold_accent": "#D4AF37",
+      "gold_accent_dark": "#B38F24",
+      "gold_accent_light": "#F3E5AB",
+      "gold_accent_subtle": "#FEFCE8",
+      "surface_white": "#FFFFFF",
+      "surface_paper": "#FAF7F2",
+      "surface_gray_light": "#F4F5F7",
+      "surface_gray_header": "#D9D9D9",
+      "surface_logo_cell": "#E9EDF3",
+      "border_subtle": "#E5E7EB",
+      "border_maroon": "#E2B8C1",
+      "text_headline": "#1A1A1A",
+      "text_body": "#374151",
+      "text_muted": "#6B7280",
+      "badge_s1": "#1E40AF",
+      "badge_s2": "#6B21A8",
+      "badge_s3": "#9F1239",
+      "success_green": "#15803D",
+      "warning_amber": "#B45309",
+      "danger_rose": "#BE123C"
+    },
+    "forbidden_colors": [
+      "#7351B7",
+      "#1B93A4"
+    ],
+    "rules": {
+      "headers": "Deep Maroon #7F0020 text for document section headings A–P, crisp white background or soft pearl #FAF7F2",
+      "document_table_header": "Header cell #D9D9D9 with #7F0020 maroon label or solid maroon headers with crisp white text",
+      "buttons": "Primary CTA: Deep Maroon (#7F0020) with Gold (#D4AF37) border or glowing gold highlight; AI Action CTA: Gradient Maroon to Crimson with Sparkle Gold badge",
+      "no_transparent_surface": "No dropdown, modal, or sticky bar can have 100% transparent backgrounds; always use solid white or backdrop-blur-xl bg-white/95"
+    }
+  },
+  "typography": {
+    "headline_font": "Merriweather, 'Cormorant Garamond', Georgia, serif",
+    "body_font": "system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif",
+    "document_preview_font": "Cambria, Georgia, 'Times New Roman', serif",
+    "mono_font": "JetBrains Mono, Menlo, Consolas, monospace",
+    "scale": {
+      "h1": "text-3xl sm:text-4xl lg:text-5xl font-serif font-bold tracking-tight text-[#1A1A1A]",
+      "h2": "text-2xl sm:text-3xl font-serif font-semibold text-[#7F0020]",
+      "h3": "text-xl sm:text-2xl font-serif font-semibold text-[#1A1A1A]",
+      "h4": "text-base sm:text-lg font-semibold text-[#1A1A1A]",
+      "body": "text-sm sm:text-base leading-relaxed text-[#374151]",
+      "caption": "text-xs tracking-wide uppercase text-[#6B7280]",
+      "section_badge": "text-xs font-mono font-semibold px-2 py-0.5 rounded bg-[#FFF1F2] text-[#7F0020] border border-[#E2B8C1]"
+    },
+    "banned_for_headings": [
+      "Inter",
+      "Roboto",
+      "Open Sans",
+      "Lato"
+    ]
+  },
+  "layout_and_grids": {
+    "shell_structure": {
+      "topbar": "Sticky top-0 z-50 bg-[#7F0020] text-white px-4 sm:px-8 py-3 flex items-center justify-between border-b border-[#B38F24]/30 shadow-md",
+      "sidebar": "w-64 bg-[#FAF7F2] border-r border-[#E5E7EB] p-4 flex flex-col gap-2 shrink-0 hidden lg:flex",
+      "main_canvas": "flex-1 overflow-y-auto bg-[#F4F5F7] min-h-screen"
+    },
+    "dashboard_grid": "grid grid-cols-1 md:grid-cols-12 gap-6 p-4 sm:p-8 max-w-7xl mx-auto",
+    "editor_layout": "grid grid-cols-1 lg:grid-cols-12 gap-6 p-4 sm:p-8 max-w-[1600px] mx-auto",
+    "editor_sections": {
+      "section_nav": "lg:col-span-3 bg-white rounded-xl border border-[#E5E7EB] p-4 sticky top-20 max-h-[85vh] overflow-y-auto shadow-sm",
+      "section_content": "lg:col-span-9 bg-white rounded-xl border border-[#E5E7EB] p-6 sm:p-8 shadow-sm",
+      "document_preview_a4": "bg-white shadow-2xl border border-gray-300 mx-auto w-full max-w-[850px] p-8 sm:p-12 font-serif text-[11pt] leading-[1.35] text-[#1A1A1A] my-6"
+    }
+  },
+  "key_components": [
+    {
+      "name": "AppNavbar",
+      "description": "Bilah navigasi utama berlatar Maroon #7F0020 dengan logo Kemendikbudristek/Universitas aksen Emas, pemilih jenjang S1/S2/S3, status AI Gemini aktif, dan tombol profil dosen / login Google."
+    },
+    {
+      "name": "DashboardView",
+      "description": "Pusat komando dosen dengan metrik ringkas: Total RPS, RPS Terverifikasi OBE, Rata-rata Skor Kualitas, dan tombol cepat 'Buat RPS Baru (Wizard)', 'Eksplor AI Tools', serta daftar tabel RPS Terkini dengan tombol aksi Edit, Pratinjau A4, Gandakan, Ekspor DOCX/PDF."
+    },
+    {
+      "name": "RpsWizardModal",
+      "description": "Panduan langkah bertahap pembuatan RPS: Langkah 1 Identitas MK (Kode, SKS, Semester, Jenjang S1/S2/S3, Dosen Pengampu), Langkah 2 Pemetaan CPL & CPMK dari bank master data, Langkah 3 AI Auto-drafting RPS komprehensif menggunakan Google Gemini."
+    },
+    {
+      "name": "RpsEditorAtoP",
+      "description": "Editor multi-seksi terstruktur A sampai P: A (Identitas MK), B (Otorisasi Pengesahan), C (Capaian CPL-CPMK-SubCPMK & Matriks), D (Deskripsi Singkat), E (Bahan Kajian/Materi), F (Pustaka Referensi), G (Dosen Pengampu & Prasyarat), H (Rencana Pembelajaran Mingguan - Tabel 9 Kolom Interaktif), I (Rancangan Penilaian dengan validasi total bobot 100%), J (Rubrik Holistik/Analitik 4 level: Sangat Baik, Baik, Cukup, Perlu Perbaikan), K (Pengalaman Belajar & Media), L (Daftar Referensi Utama/Pendukung), M (Ketentuan Perkuliahan), N (Pengesahan Resmi), O (Naskah Soal UTS + Kunci + Rubrik), P (Naskah Soal UAS + Kunci + Rubrik). Setiap bagian memiliki tombol 'AI Generate/Sempurnakan dengan Gemini' yang responsif dan visual check."
+    },
+    {
+      "name": "WeeklyPlanTable9Col",
+      "description": "Tabel 9 kolom resmi Standar Nasional Pendidikan Tinggi: [1] Minggu Ke, [2] Kemampuan Akhir / Sub-CPMK, [3] Bahan Kajian / Pokok Bahasan, [4] Bentuk & Metode Pembelajaran (PBL/PjBL/Case Method), [5] Pengalaman Belajar Mahasiswa, [6] Estimasi Waktu (TM, PT, BM), [7] Kriteria & Bentuk Penilaian, [8] Bobot Penilaian (%), [9] Nomor Referensi. Dilengkapi penambahan baris minggu, kalkulasi otomatis bobot, dan pengisian AI instan per minggu."
+    },
+    {
+      "name": "AssessmentWeightWidget",
+      "description": "Widget visual interaktif untuk alokasi penilaian (Tugas, Kuis, UTS, UAS, Proyek/Case Study) dengan progress bar dan indikator dinamis peringatan bila total kurang atau lebih dari 100%."
+    },
+    {
+      "name": "DocumentPreviewA4",
+      "description": "Pratinjau cetak kertas dokumen Word/A4 interaktif dengan header resmi, kop logo, tabel abu-abu (#D9D9D9), judul marun (#7F0020), layout dua kolom otorisasi, serta toolbar cetak langsung ke format DOCX, PDF, dan XLSX."
+    },
+    {
+      "name": "QualityAuditPanel",
+      "description": "Pemeriksaan Kualitas RPS Cerdas: AI mengevaluasi keselarasan Taksonomi Bloom (C1-C6) dengan jenjang (S1/S2/S3), kelengkapan matriks CPL-CPMK, bobot 100%, ketersediaan soal UTS/UAS, dan menghasilkan 'Skor Kepatuhan OBE' (0-100) beserta saran perbaikan."
+    },
+    {
+      "name": "MasterDataCatalog",
+      "description": "Manajemen data referensi: Bank CPL Program Studi, Bank Mata Kuliah, Profil Dosen Pengampu & Pengesah, Profil Perguruan Tinggi & Logo."
+    },
+    {
+      "name": "AiAssistantTools",
+      "description": "Alat pintar AI Gemini khusus kurikulum: Generator Kasus/Case-Based Learning, Generator Proyek PjBL, Bank Soal HOTS UTS/UAS, Pembuat Rubrik Penilaian Khusus, dan Perumus Bahan Ajar."
+    },
+    {
+      "name": "AdminSettingsModal",
+      "description": "Pengaturan Konfigurasi Gemini API (Gemini 1.5 Flash / Pro), pilihan regulasi (Permendikbudristek No. 53 Tahun 2023 / SN-Dikti), dan preferensi format ekspor."
+    }
+  ],
+  "image_assets": {
+    "campus_hero": {
+      "url": "https://images.unsplash.com/photo-1606761568499-6d2451b23c66?crop=entropy&cs=srgb&fm=jpg&ixid=M3w4NjA3MDB8MHwxfHNlYXJjaHwxfHx1bml2ZXJzaXR5JTIwbGVjdHVyZSUyMGhhbGwlMjBjYW1wdXN8ZW58MHx8fHwxNzk2NDg3MDU5fDA&ixlib=rb-4.1.0&q=85",
+      "alt": "Ruang Kuliah Universitas Modern Indonesia",
+      "usage": "Hero banner sambutan pada Dashboard dan Welcome Wizard"
+    },
+    "academic_discussion": {
+      "url": "https://images.unsplash.com/photo-1758270705482-cee87ea98738?crop=entropy&cs=srgb&fm=jpg&ixid=M3w4NjA3MDB8MHwxfHNlYXJjaHwzfHx1bml2ZXJzaXR5JTIwbGVjdHVyZSUyMGhhbGwlMjBjYW1wdXN8ZW58MHx8fHwxNzk2NDg3MDU5fDA&ixlib=rb-4.1.0&q=85",
+      "alt": "Diskusi Akademik Pembelajaran OBE",
+      "usage": "Ilustrasi kartu panduan penyusunan RPS dan Evaluasi Kurikulum"
+    },
+    "lecturer_portrait": {
+      "url": "https://images.unsplash.com/photo-1760546659331-17903ed0d447?crop=entropy&cs=srgb&fm=jpg&ixid=M3w4NjA2MTJ8MHwxfHNlYXJjaHwyfHxpbmRvbmVzaWFuJTIwcHJvZmVzc29yJTIwbGVjdHVyZXJ8ZW58MHx8fHwxNzk2NDg3MDU5fDA&ixlib=rb-4.1.0&q=85",
+      "alt": "Dosen Pengampu Indonesia Berbicara di Forum Ilmiah",
+      "usage": "Profil dosen aktif dan otorisasi tim pengampu di formulir RPS"
+    },
+    "graduation_excellence": {
+      "url": "https://images.unsplash.com/photo-1590545601547-16a1d67e7375?crop=entropy&cs=srgb&fm=jpg&ixid=M3w3NDk1Nzd8MHwxfHNlYXJjaHwzfHxkaXBsb21hJTIwY2VydGlmaWNhdGUlMjBncmFkdWF0aW9ufGVufDB8fHx8MTc5NjQ4NzA2Mnww&ixlib=rb-4.1.0&q=85",
+      "alt": "Topi Toga Akademik dan Map Ijazah Keberhasilan Lulusan",
+      "usage": "Lencana Capaian Pembelajaran Lulusan (CPL) dan Audit Mutu Akreditasi"
+    }
+  },
+  "interactive_micro_details": {
+    "toast_notifications": "Gunakan sonner untuk feedback aksi: 'Draft RPS berhasil disimpan', 'AI Gemini selesai merumuskan 16 minggu pembelajaran', 'Total bobot telah valid 100%'.",
+    "ai_loading_state": "Pulsing border emas dengan animasi teks 'Gemini AI sedang menganalisis Taksonomi Bloom dan menyusun indikator capaian...' ",
+    "copy_export_feedback": "Konfirmasi instan saat mengklik Salin JSON / Unduh DOCX / Unduh PDF / Unduh XLSX.",
+    "section_completion_ring": "Indikator progres A-P di sidebar (misal: 14/16 bagian terisi) dengan status hijau/kuning."
+  },
+  "instructions_to_main_agent": [
+    "Wajib menggunakan seluruh UI dalam Bahasa Indonesia yang formal dan baku untuk perguruan tinggi (misal: 'Rencana Pembelajaran Semester', 'Capaian Pembelajaran Lulusan', 'Sub-CPMK', 'Bahan Kajian', 'Penilaian Otentik').",
+    "Gunakan kombinasi warna utama: Maroon (#7F0020), Emas (#D4AF37), Putih (#FFFFFF), Abu-abu muda (#F4F5F7 & #D9D9D9). Pastikan kontras tinggi dan memenuhi standar APCA/WCAG.",
+    "Jangan gunakan font default biasa untuk judul; aplikasikan font serif elegan (Merriweather atau Cormorant Garamond) pada judul utama dan pratinjau dokumen A4 ala Microsoft Word resmi.",
+    "Semua elemen interaktif (tombol, input, navigasi tab, modal trigger) WAJIB memiliki atribut data-testid yang jelas dan konsisten dengan format kebab-case (misal: data-testid='create-rps-btn', data-testid='ai-generate-section-c', data-testid='export-docx-btn').",
+    "Sediakan generator RPS dengan AI Gemini aktif (disediakan mockup cerdas yang menghasilkan konten berkualitas tinggi secara instan jika tanpa API key, serta opsi memasukkan Google Gemini API key di modal Pengaturan).",
+    "Pastikan tabel 9 kolom mingguan dapat diedit, ditambah minggu, dihapus, dan di-generate otomatis per minggu dengan AI.",
+    "Tampilan Pratinjau Dokumen A4 harus sangat presisi meniru dokumen fisik RPS Kemendikbud: Kop tabel otorisasi abu-abu, judul sub-bab A-P Maroon #7F0020, font Cambria/serif, layout otorisasi tanda tangan Dekan, Kaprodi, dan Dosen Pengembang.",
+    "Pastikan responsive dari layar mobile (375px), tablet (768px), hingga desktop ultra-wide (1440px+)."
+  ],
+  "testing_and_data_attributes": {
+    "convention": "kebab-case deskriptif peran elemen",
+    "required_test_ids": [
+      "app-header",
+      "login-google-btn",
+      "dashboard-stats-container",
+      "create-rps-modal-trigger",
+      "wizard-step-identity",
+      "wizard-step-cpl",
+      "wizard-generate-btn",
+      "rps-table-row",
+      "edit-rps-btn",
+      "preview-a4-btn",
+      "export-docx-btn",
+      "export-pdf-btn",
+      "export-xlsx-btn",
+      "section-nav-item",
+      "ai-generate-section-btn",
+      "weekly-table-add-week",
+      "assessment-total-indicator",
+      "rubric-grade-cell",
+      "quality-check-btn",
+      "quality-score-badge",
+      "settings-modal-trigger",
+      "gemini-api-key-input",
+      "save-settings-btn"
+    ]
+  }
+}
