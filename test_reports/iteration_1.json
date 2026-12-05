@@ -1,0 +1,49 @@
+{
+  "summary": "First full test of OBE-RPS Smart Generator (backend + frontend). Non-AI backend: 30/30 pytest passed (auth 401s, /me role + ai_ready, RPS create S1/S2/S3 with defaults 16 weeks/6 assessment/5+5 questions, list search/level filter, PUT + snapshot versions + restore, duplicate with new academic_year/semester, soft delete -> 404, per-user isolation (dosen2 gets 404 on GET/PUT/DELETE/export), DOCX 22 tables + weekly rows = weeks+1, PDF %PDF, XLSX loads, preview HTML, master data CRUD for all 7 kinds + isolation, admin endpoints 403 for dosen and 200 for admin). AI: the configured model gemini-3-flash-preview hit the real Gemini FREE-TIER DAILY limit (20 requests/day, quotaId GenerateRequestsPerDayPerProjectPerModel-FreeTier, retry in ~15h) after only ~4 successful generations today, so jobs ended with the correct 'Kuota harian Gemini ... habis' message. To finish testing I switched the model for a short time via PUT /api/admin/settings to gemini-3.1-flash-lite (tested OK with /api/admin/test-ai), ran the AI suite, then set it back to gemini-3-flash-preview. With flash-lite these all passed: cp (S1 and S3), weekly_plan (16 rows, sum 100), assessment (6 rows, 100), rubric (100, all 4 levels filled), uas (5 questions, 100, answer_key/rubric/max_score present), question regen (changed, weights still 100), quality (score 84 = rule 91 + AI 78), materials, references, learning, rules, AI tool 'diskusi', and the UI 'Generate dengan AI' button on section D. The S3 CPMK wording is clearly higher-order than S1 (S3: mengkritisi paradigma / mensintesis / merumuskan kerangka teoretis baru; S1: menjelaskan / merancang / mengimplementasikan). 'Sebelum AI' snapshots are created. Frontend: sign-in by ticket, dashboard stats, 4-step wizard (S2, 14 weeks, CPL manual) -> create manual -> editor, A–P nav, H table add row + weight indicator ('Kurang 50%'), autosave 'Tersimpan' persists after reload, Pratinjau iframe renders the A4 document, Ekspor DOCX download + toast, Periksa Kualitas sheet, Riwayat versions list (4), Arsip search/duplicate/delete, Data Akademik add/delete lecturer, Alat AI tool + history, Admin settings page (overview, users, regulations, test-ai), and mobile 375px (no horizontal overflow, drawer menu) all work.",
+  "backend_issues": {
+    "critical": [],
+    "minor": [
+      {"endpoint": "ai_service.call_gemini (all AI jobs, /api/admin/test-ai)", "issue": "Errors are labelled with the wrong reason. The final fallback checks `\"rate\" in msg`, and every emergentintegrations error starts with 'Failed to generate chat completion', and 'generate' contains 'rate'. So ANY error that is not otherwise detected is shown as 'Kuota/batas permintaan Gemini terlampaui'. Reproduced: with model gemini-2.5-flash-lite (litellm.NotFoundError, 404 'no longer available to new users'), test-ai returned 'Kuota/batas permintaan...' instead of 'Model tidak ditemukan'. The model-not-found check also misses because the message contains 'NotFoundError'/'NOT_FOUND', not 'not found'. It wastes 3 retries (~14s) on a 404."},
+      {"endpoint": "settings.available_models", "issue": "The default list includes 'gemini-2.5-flash-lite', which Google now returns 404 for on this key ('no longer available to new users'). Working alternatives on this key: gemini-3.1-flash-lite, gemini-flash-lite-latest, gemini-3.5-flash-lite."},
+      {"endpoint": "POST /api/rps/{id}/generate section=question", "issue": "An out-of-range index (e.g. index=12 with 5 questions) is not checked. build_prompt raises IndexError and the job ends as 'Terjadi kesalahan: list index out of range'. It should return 400 before the job starts."},
+      {"endpoint": "AI quota design", "issue": "The gemini-3-flash-preview free tier allows only 20 requests per day, and retries and 'Susun Seluruh RPS' (about 14 calls) also count toward it, so one full generation can use up the day. Suggest an automatic fallback model on a per-day 429, or clearly telling the admin to switch model or upgrade the plan."},
+      {"endpoint": "AI references", "issue": "With gemini-3.1-flash-lite some references were made up or wrongly credited and not marked '(perlu verifikasi)'. Example: 'Stoyan, S. (2017). High Performance Web Sites' (the real author is Steve Souders, 2007). This is model quality, but consider always adding a verification note to AI references."},
+      {"endpoint": "server.start_job", "issue": "asyncio.create_task(run_job(...)) keeps no reference to the task, so it can be garbage-collected. Store tasks in a set."},
+      {"endpoint": "export_html preview", "issue": "The screen preview HTML contains @font-face url('file:///app/backend/assets/fonts/...'), which causes 3 console errors ('Not allowed to load local resource'). It falls back to Google Fonts, so this is cosmetic only."}
+    ]
+  },
+  "frontend_issues": {
+    "ui_bugs": [
+      {"component": "AdminSettings model select", "issue": "If settings.gemini_model is not in available_models (e.g. set through the API), the Select shows an empty value. Saving could then send an empty or undefined model. Always include the current model in the options.", "selector": "[data-testid='gemini-model-select']", "priority": "LOW"}
+    ],
+    "integration_issues": [],
+    "design_issues": [
+      {"screen": "Editor / Admin (toasts)", "issues": ["Sonner toasts at top-right cover the close (X) button and the title of the right-side sheets (Riwayat, Periksa Kualitas) for about 4s"]},
+      {"screen": "Editor mobile 375px", "issues": ["The RPS title is cut off with no ellipsis ('RPS TEST_UI Pemrograman W')"]},
+      {"screen": "Mobile nav drawer / Sheet", "issues": ["Console warning: DialogContent requires a DialogTitle (accessibility)"]}
+    ]
+  },
+  "test_report_links": ["/app/backend/tests/conftest.py", "/app/backend/tests/test_rps_core.py", "/app/backend/tests/test_ai_generation.py", "/app/test_reports/pytest/core.xml", "/app/test_reports/pytest/ai.xml"],
+  "action_items": [
+    "Fix call_gemini error labelling: remove the bare 'rate' substring check (it matches 'generate') and detect 404 NotFoundError / NOT_FOUND as model-not-found without retrying",
+    "Remove or replace gemini-2.5-flash-lite in default available_models (404 for new users); consider gemini-3.1-flash-lite / gemini-flash-lite-latest",
+    "Consider an automatic fallback model when the per-day quota is used up (gemini-3-flash-preview free tier = 20 requests/day, already used up today; resets in ~15h)",
+    "Check the question index against the number of questions in /generate (return 400)",
+    "AdminSettings: show the current gemini_model even when it is not in available_models",
+    "Minor: keep references to background tasks; remove file:// font-face from the screen preview; move toasts so they do not cover sheet close buttons"
+  ],
+  "critical_code_review_comments": [
+    "ai_service.call_gemini: `'rate' in msg` always matches 'Failed to generate chat completion', so every unknown error is reported as a quota error",
+    "ai_service.build_prompt 'question': indexing questions[index] with no bounds check",
+    "server.update_rps: 'status' and 'title' are taken as free-form values with no validation of status values",
+    "server.start_job: fire-and-forget asyncio.create_task without a stored reference",
+    "rps_schema/stats: 'complete' is hard-coded to filled == 16"
+  ],
+  "updated_files": ["/app/backend/tests/conftest.py", "/app/backend/tests/test_rps_core.py", "/app/backend/tests/test_ai_generation.py"],
+  "success_rate": {"backend": "97% (30/30 core + 7/7 AI on fallback model + 4/4 extra sections; 1 minor validation bug and 1 error-labelling bug)", "frontend": "95% (all requested flows work; minor design issues)"},
+  "seed_data_creation": "Created Clerk test user dosen2+clerk_test@example.com (role dosen) for the isolation tests. All TEST_ RPS and master items created were deleted by id (soft delete). Global settings.gemini_model was temporarily changed to gemini-3.1-flash-lite and then restored to gemini-3-flash-preview. One AI tool generation ('diskusi', TEST Normalisasi Basis Data) remains in dosen1's AI history.",
+  "retest_needed": false,
+  "should_main_agent_self_test": true,
+  "context_for_next_testing_agent": "Run the core tests with: cd /app/backend && python3 -m pytest tests/test_rps_core.py -n 0. AI tests must run serially (-n 0 -s) and use about 9 Gemini calls. gemini-3-flash-preview free tier = 20 requests/day on this key; if it is used up, switch the model temporarily to gemini-3.1-flash-lite via PUT /api/admin/settings (admin token) and restore it afterwards. UI sign-in: python3 tests_ticket.py <email>, then open /sign-in?__clerk_ticket=... (each ticket works once). The seed RPS 0f0c9cbc (Manajemen Strategik) was left unchanged apart from export logs.",
+  "rca of the issue": "The AI 'quota' errors were real: Google 429 RESOURCE_EXHAUSTED, quotaId GenerateRequestsPerDayPerProjectPerModel-FreeTier, limit 20, model gemini-3-flash. The separate labelling bug: the fallback check in call_gemini looks for the substring 'rate', which every 'Failed to generate ...' error contains, so 404 and other errors are shown as quota errors."
+}

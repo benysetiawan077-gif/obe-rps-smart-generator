@@ -54,7 +54,7 @@ export default function AdminSettings() {
 
   const save = async (extra = {}) => {
     try {
-      const body = { gemini_model: s.gemini_model, available_models: s.available_models, temperature: Number(s.temperature), daily_quota_per_user: Number(s.daily_quota_per_user),
+      const body = { gemini_model: s.gemini_model, fallback_model: s.fallback_model || "", available_models: s.available_models, temperature: Number(s.temperature), daily_quota_per_user: Number(s.daily_quota_per_user),
         max_retries: Number(s.max_retries), sks: Object.fromEntries(Object.entries(s.sks).map(([k, v]) => [k, Number(v)])), regulations: s.regulations, ...extra };
       if (key.trim()) body.gemini_api_key = key.trim();
       const { data } = await api.put("/admin/settings", body);
@@ -81,10 +81,11 @@ export default function AdminSettings() {
           <div className="space-y-1.5">
             <Label className="text-xs font-semibold">Model Gemini</Label>
             <Select value={s.gemini_model} onValueChange={(v) => setS({ ...s, gemini_model: v })}><SelectTrigger className="bg-white" data-testid="gemini-model-select"><SelectValue /></SelectTrigger>
-              <SelectContent>{s.available_models.map((m) => <SelectItem key={m} value={m}>{m}</SelectItem>)}</SelectContent></Select>
+              <SelectContent>{[...new Set([s.gemini_model, ...s.available_models].filter(Boolean))].map((m) => <SelectItem key={m} value={m}>{m}</SelectItem>)}</SelectContent></Select>
             <div className="flex gap-2"><Input value={customModel} onChange={(e) => setCustomModel(e.target.value)} placeholder="Tambah nama model baru" className="bg-white text-sm" data-testid="custom-model-input" />
               <Button variant="outline" size="sm" onClick={() => { if (customModel.trim()) { setS({ ...s, available_models: [...new Set([...s.available_models, customModel.trim()])], gemini_model: customModel.trim() }); setCustomModel(""); } }} data-testid="add-model-btn">Tambah</Button></div>
           </div>
+          <Field label="Model cadangan saat kuota harian habis" value={s.fallback_model} onChange={(v) => setS({ ...s, fallback_model: v })} hint="Dipakai otomatis bila model utama mencapai batas harian. Kosongkan untuk menonaktifkan." testid="fallback-model-input" />
           <Field label="Temperature (0–1)" value={s.temperature} onChange={(v) => setS({ ...s, temperature: v })} testid="temperature-input" />
           <Field label="Kuota harian per dosen (permintaan)" type="number" value={s.daily_quota_per_user} onChange={(v) => setS({ ...s, daily_quota_per_user: v })} testid="quota-input" />
           <Field label="Jumlah percobaan ulang saat gagal" type="number" value={s.max_retries} onChange={(v) => setS({ ...s, max_retries: v })} testid="retries-input" />

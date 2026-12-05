@@ -334,7 +334,9 @@ async def start_job(member: dict, kind: str, rps_id: Optional[str], section: Opt
 
 @api.post("/rps/{rps_id}/generate")
 async def generate_section(rps_id: str, body: GenerateIn, member: dict = Depends(current_member)):
-    await own_rps(rps_id, member)
+    doc = await own_rps(rps_id, member)
+    if body.section == "question" and not 0 <= body.index < len((doc.get(f"exam_{body.exam}") or {}).get("questions", [])):
+        raise HTTPException(400, "Nomor soal tidak ditemukan")
     if body.section not in SECTION_KEYS:
         raise HTTPException(400, "Bagian tidak dikenal")
     if body.exam not in ("uts", "uas"):
@@ -450,6 +452,7 @@ class SettingsIn(BaseModel):
     gemini_api_key: Optional[str] = None
     clear_api_key: bool = False
     gemini_model: Optional[str] = None
+    fallback_model: Optional[str] = None
     available_models: Optional[list[str]] = None
     temperature: Optional[float] = None
     daily_quota_per_user: Optional[int] = None

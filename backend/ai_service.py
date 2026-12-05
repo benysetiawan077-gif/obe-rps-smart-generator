@@ -179,18 +179,23 @@ async def call_gemini(prompt: str, settings: dict, session: str) -> str:
             log.warning("Gemini attempt %s failed: %s", attempt, str(exc)[:300])
             if any(x in msg for x in ["api key not valid", "api_key_invalid", "permission_denied", '"code": 401', '"code": 403']):
                 raise AIError("API Key Gemini tidak valid atau tidak memiliki akses ke model ini.")
-            if "not found" in msg and "model" in msg:
-                raise AIError(f"Model '{model}' tidak ditemukan. Ubah model di Pengaturan AI.")
+            if "notfounderror" in msg or "not_found" in msg or ("not found" in msg and "model" in msg):
+                raise AIError(f"Model '{model}' tidak ditemukan atau tidak tersedia untuk API Key ini. Ubah model di Pengaturan AI.")
             if "429" in msg or "resource_exhausted" in msg or "ratelimit" in msg:
                 if "perday" in msg.replace("_", "").replace(" ", ""):
-                    raise AIError("Kuota harian Gemini pada API Key ini telah habis. Coba lagi besok atau gunakan kunci/paket lain.")
+                    fallback = (settings.get("fallback_model") or "").strip()
+                    if fallback and fallback != model:
+                        log.warning("Daily quota reached on %s, switching to fallback %s", model, fallback)
+                        model = fallback
+                        continue
+                    raise AIError("Kuota harian Gemini pada API Key ini telah habis. Coba lagi besok, ganti model di Pengaturan AI, atau gunakan paket berbayar.")
                 m = re.search(r"retry(?:delay)?[^0-9]{0,12}([\d.]+)\s*s", msg)
                 await asyncio.sleep(min(65.0, max(8.0, float(m.group(1)) + 2 if m else 20.0)))
                 retries = max(retries, 5)
                 continue
             await asyncio.sleep(2 ** attempt)
     msg = str(last).lower()
-    if "429" in msg or "quota" in msg or "resource_exhausted" in msg or "rate" in msg:
+    if "429" in msg or "quota" in msg or "resource_exhausted" in msg or "ratelimit" in msg:
         raise AIError("Kuota/batas permintaan Gemini terlampaui. Coba lagi beberapa saat lagi.")
     raise AIError("Layanan Gemini sedang tidak tersedia. Hasil kerja Anda aman; silakan coba lagi.")
 
