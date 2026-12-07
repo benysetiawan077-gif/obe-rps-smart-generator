@@ -108,7 +108,7 @@ const InstRow = ({ i, onApprove, onReject, onEdit, onMerge }) => (
   <div className="py-4 grid md:grid-cols-[1fr_auto] gap-3" data-testid={`inst-row-${i.id}`}>
     <div className="text-sm space-y-0.5">
       <p className="font-semibold flex items-center gap-2 flex-wrap">{i.name} <InstStatus status={i.status} /></p>
-      <p className="text-[#374151]">{[i.type, i.city, i.province].filter(Boolean).join(" · ")} · {i.lecturers} dosen</p>
+      <p className="text-[#374151]">{[i.type, i.city, i.province, `${i.lecturers} dosen aktif`, i.registrants ? `${i.registrants} pendaftar menunggu` : ""].filter(Boolean).join(" · ")}</p>
       <p className="text-xs text-[#6B7280]">{[i.address, i.website].filter(Boolean).join(" · ")}</p>
       {i.reject_reason && <p className="text-xs text-red-700">Alasan penolakan: {i.reject_reason}</p>}
     </div>

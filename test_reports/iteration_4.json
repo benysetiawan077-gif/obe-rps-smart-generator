@@ -1,0 +1,45 @@
+{
+  "summary": "Tested the multi-institution and user management upgrade end to end, on the backend (12 pytest flows) and in the UI (Playwright with Clerk ticket sign-in). Everything requested works: the pendaftar gate (403s, registration-only UI), registration with an existing or a new institution (including logo upload), dedup returning 409 for name and website variants, approve/reject with a reason, resubmission, two-step activation (registration plus institution), cascade when an institution is rejected, institution edit and merge, the role matrix, the read-only institution on the profile, RPS identity filled from the institution DB and profile, DOCX/PDF/preview exports with the kop address and logo, an old RPS keeping the old institution name, and dosen-to-dosen RPS isolation (404). No critical defects. A few minor UX issues and code-review notes are listed below. AI generation was not tested, as instructed.",
+  "backend_issues": {
+    "critical": [],
+    "minor": [
+      {"endpoint": "POST /api/registration", "issue": "If a pendaftar first submits a new institution and later switches to an existing approved one, the earlier pending institution stays in the admin queue with 0 lecturers and is never cleaned up."},
+      {"endpoint": "find_duplicate / institutions", "issue": "Dedup is check-then-insert and the name_key index is not unique, so two simultaneous submissions can create duplicates. Names made only of non-alphanumeric characters (e.g. non-Latin script) get an empty name_key, so they all collide with each other."},
+      {"endpoint": "GET /api/admin/institutions", "issue": "The 'lecturers' count only counts activated profiles (profiles.institution_id), so a pending institution always shows '0 dosen' even when registrants are waiting on it."},
+      {"endpoint": "PUT /api/admin/institutions/{id}", "issue": "When an admin sets logo_path, the file record is marked shared:true without checking who owns it, so any uploaded file path can be made shared. Low risk because only admins can do this."}
+    ]
+  },
+  "frontend_issues": {
+    "ui_bugs": [
+      {"component": "Profile.jsx", "issue": "Race on page load: in the first run, a faculty edit typed right after the Profile page rendered was overwritten by the effect that runs setP(me.profile) when me.profile changes. The save then stored the old value. Waiting about 2.5s before typing worked. Suggested fix: only initialise p once, e.g. when p is still empty.", "selector": "[data-testid='profile-faculty']", "priority": "LOW"},
+      {"component": "Registration InstitutionPicker", "issue": "There is no loading state. Before the debounced fetch (300ms) returns, it shows 'Perguruan tinggi tidak ditemukan', even when approved institutions exist.", "selector": "[data-testid='inst-empty']", "priority": "LOW"}
+    ],
+    "integration_issues": [],
+    "design_issues": [
+      {"screen": "Pendaftar layout", "issues": ["The sidebar is empty apart from the 'Asisten AI aktif - Generator Cerdas siap digunakan' card, which does not apply to a pendaftar who cannot use AI. Hide the card or show a status hint instead."]},
+      {"screen": "Verifikasi > Database Institusi", "issues": ["A pending institution with no type or city shows a leading '· 0 dosen' separator."]},
+      {"screen": "Buat RPS Baru wizard", "issues": ["The logo field shows the 'LOGO' placeholder, although the backend then fills in the institution logo after creation (it does show in the editor). The 'Gunakan data Perguruan Tinggi/Prodi' picker (old per-user master data) and the editable Perguruan Tinggi field can override the identity taken from the institution DB. Consider making it read-only or removing the picker, to match spec point 5."]}
+    ]
+  },
+  "test_report_links": ["/app/backend/tests/test_multi_institution.py", "/app/test_reports/pytest/pytest_multi_inst.xml"],
+  "action_items": [
+    "(Low) Profile.jsx: stop the me.profile effect from overwriting in-progress edits.",
+    "(Low) Add a loading state to InstitutionPicker before showing the 'not found' text.",
+    "(Low) Remove or auto-reject a pendaftar's orphaned pending institution when they switch to an existing one.",
+    "(Low) Wizard: show the institution logo preview from the DB, and consider locking the institution field or picker for dosen.",
+    "(Low) Hide the AI status card for pendaftar."
+  ],
+  "critical_code_review_comments": [
+    "registration.py: reject_registration only allows role pendaftar (good). approve_registration does not check the current status. This is harmless but allows re-approving after a rejection without a resubmission.",
+    "There is no unique constraint backing institution dedup (race condition).",
+    "PUT /api/profile replaces the whole profile with the body fields, so any omitted field is wiped. The UI sends every field, so this is fine today.",
+    "The admin (non-super) sidebar shows the provider/model ('Groq · openai/gpt-oss-120b'). That is acceptable, but /me returns model only for ADMIN_ROLES."
+  ],
+  "updated_files": ["/app/backend/tests/test_multi_institution.py (new)"],
+  "success_rate": {"backend": "100% (12/12)", "frontend": "~95% (all requested flows pass; two minor UX issues)"},
+  "seed_data_creation": "None left behind. The TEST users (regtest*, regui1-3) and TEST institutions were created and then deleted by id from the DB and from Clerk. The DB is back to 5 users and 1 institution (Universitas Uji Coba Nusantara). dosen1 is still pendaftar and was not modified.",
+  "retest_needed": false,
+  "should_main_agent_self_test": true,
+  "context_for_next_testing_agent": "Run: cd /app/backend/tests && python3 -m pytest test_multi_institution.py. It is self-contained: it creates unique regtest*+clerk_test users, uses superadmin+clerk_test@example.com for super_admin checks, and cleans up the DB rows and Clerk users by id. For UI: python3 tests_ticket.py <email>, then open /sign-in?__clerk_ticket=... Tickets are single-use. Logo upload works with set_input_files on [data-testid=logo-upload-input] using a buffer payload.",
+  "rca of the issue": "Profile race: Profile.jsx's useEffect([me?.profile]) runs setP(me.profile) whenever the MeContext object refreshes after mount, which overwrites state the user is typing."
+}

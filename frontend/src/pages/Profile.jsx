@@ -11,7 +11,12 @@ export default function Profile() {
   const api = useApi();
   const me = useMe();
   const [p, setP] = useState({});
-  useEffect(() => { if (me?.profile) setP({ email: me.email, ...me.profile }); else if (me?.email) setP({ email: me.email, full_name: me.name }); }, [me?.profile, me?.email, me?.name]);
+  const [ready, setReady] = useState(false);
+  useEffect(() => {
+    if (ready || !me?.user_id) return;
+    setP(me.profile ? { email: me.email, ...me.profile } : { email: me.email, full_name: me.name });
+    setReady(true);
+  }, [ready, me?.user_id, me?.profile, me?.email, me?.name]);
   const save = async () => {
     try { await api.put("/profile", Object.fromEntries(FIELDS.map(([k]) => [k, p[k] || ""]))); toast.success("Profil tersimpan"); me.reload(); } catch (e) { toast.error(errMsg(e)); }
   };

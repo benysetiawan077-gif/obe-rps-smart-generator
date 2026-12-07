@@ -44,6 +44,13 @@ Aplikasi web untuk dosen Indonesia menyusun, mengembangkan, mengelola, dan menge
 - Metadata DOCX: author "OBE-RPS SMART GENERATOR", title "RPS <mata kuliah>"
 - Halaman publik /privasi (menyebut Gemini, Groq, OpenRouter secara transparan), tautan di footer landing
 
+## Iterasi 6 (2026-12-07) — Multi-institusi & manajemen pengguna
+- Login Clerk: email+password dan Google. Peran: super_admin > admin > dosen > pendaftar (default)
+- Migrasi startup `multi_institution_v1`: admin di ADMIN_EMAIL → super_admin, dosen lama → pendaftar (verifikasi ulang)
+- `registration.py`: pendaftaran (+ ajukan institusi baru dengan logo), dedup nama/website, verifikasi admin (setujui/tolak + alasan), edit & gabungkan institusi, aktivasi otomatis saat dosen + institusi disetujui; email via Emergent managed Resend (`emailer.py`)
+- Pendaftar hanya melihat halaman Pendaftaran; halaman /verifikasi (admin & super admin); Pengaturan Sistem khusus super admin
+- RPS baru mengambil nama/logo/alamat institusi + fakultas/prodi dari profil (snapshot; dokumen lama tidak berubah); alamat tampil di kop Word/PDF
+
 ## Backlog
 - P1 (admin): nonaktifkan akun, kuota per dosen, pemakaian AI per dosen, log aktivitas, batasi domain email
 - P1: Penanda "(perlu verifikasi)" otomatis pada referensi AI; template alternatif; impor CPL dari Excel

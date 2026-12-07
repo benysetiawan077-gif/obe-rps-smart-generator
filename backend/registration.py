@@ -140,6 +140,8 @@ async def submit_registration(body: RegistrationIn, member: dict = Depends(any_m
         if not inst or inst["status"] != "approved":
             raise HTTPException(400, "Pilih perguruan tinggi dari daftar atau ajukan perguruan tinggi baru")
         inst_id = inst["id"]
+        await db.institutions.update_many({"submitted_by": uid, "status": "pending"},
+                                          {"$set": {"status": "rejected", "reject_reason": "Dibatalkan: pendaftar memilih perguruan tinggi lain", "updated_at": now_iso()}})
     reg = {k: str(getattr(body, k) or "").strip() for k in ("full_name", "phone", "academic_rank", "nidn", "faculty", "study_program")}
     reg.update({"institution_id": inst_id, "status": "pending", "submitted_at": now_iso(), "reject_reason": "", "new_institution": bool(body.new_institution)})
     await db.users.update_one({"user_id": uid}, {"$set": {"registration": reg, "name": reg["full_name"]}})
@@ -192,6 +194,7 @@ async def admin_institutions(status: str = "", q: str = "", admin: dict = Depend
     items = await db.institutions.find(flt, PUBLIC).sort("name", 1).to_list(1000)
     for it in items:
         it["lecturers"] = await db.profiles.count_documents({"institution_id": it["id"]})
+        it["registrants"] = await db.users.count_documents({"role": "pendaftar", "registration.institution_id": it["id"]})
     return items
 
 
