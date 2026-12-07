@@ -76,11 +76,11 @@ def empty_week(n: int, alloc: str, total: int) -> dict:
     mid = total // 2 if total >= 4 else 0
     label = "Ujian Tengah Semester (UTS)" if n == mid else ("Ujian Akhir Semester (UAS)" if n == total else "")
     return {"week": str(n), "sub_cpmk": "", "material": label, "method": "", "activity": "",
-            "time_allocation": alloc, "assessment": "", "weight": "", "reference": ""}
+            "time_allocation": alloc, "assessment": "", "weight": "", "reference": "", "sub_cpmk_codes": [], "component": ""}
 
 
 def empty_question(n: int) -> dict:
-    return {"no": n, "question": "", "cpmk": "", "weight": "", "answer_key": "", "rubric": "", "max_score": ""}
+    return {"no": n, "question": "", "cpmk": "", "cpmk_codes": [], "weight": "", "answer_key": "", "rubric": "", "max_score": ""}
 
 
 def empty_exam(kind: str) -> dict:

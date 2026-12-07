@@ -58,10 +58,10 @@ def build_xlsx(rps: dict) -> bytes:
     _sheet(wb, "C. Matriks", "PEMETAAN CPL – CPMK – SUB-CPMK", ["CPMK / Sub-CPMK"] + [x.get("code") for x in cpl], mrows, [22] + [12] * len(cpl))
     _sheet(wb, "E. Bahan Kajian", "E. BAHAN KAJIAN / MATERI PEMBELAJARAN", ["No", "Bahan Kajian / Pokok Bahasan", "Uraian / Ruang Lingkup Materi"],
            [(n + 1, m.get("topic"), m.get("scope")) for n, m in enumerate(rps.get("materials", []))], [6, 40, 90])
-    keys = ["week", "sub_cpmk", "material", "method", "activity", "time_allocation", "assessment", "weight", "reference"]
+    keys = ["week", "sub_cpmk", "material", "method", "activity", "time_allocation", "assessment", "weight", "reference", "component"]
     _sheet(wb, "H. Rencana", "H. RENCANA PEMBELAJARAN SEMESTER",
-           ["Minggu ke-", "Sub-CPMK (target kemampuan)", "Materi / Bahan Kajian", "Metode / Bentuk Pembelajaran", "Pengalaman Belajar / Aktivitas Mahasiswa", "Alokasi Waktu", "Penilaian: Teknik & Kriteria", "Bobot (%)", "Referensi"],
-           [[w.get(k) for k in keys] for w in rps.get("weekly_plan", [])], [8, 30, 30, 24, 34, 18, 30, 9, 20])
+           ["Minggu ke-", "Sub-CPMK (target kemampuan)", "Materi / Bahan Kajian", "Metode / Bentuk Pembelajaran", "Pengalaman Belajar / Aktivitas Mahasiswa", "Alokasi Waktu", "Penilaian: Teknik & Kriteria", "Bobot (%)", "Referensi", "Komponen Penilaian"],
+           [[w.get(k) for k in keys] for w in rps.get("weekly_plan", [])], [8, 30, 30, 24, 34, 18, 30, 9, 20, 22])
     _sheet(wb, "I. Penilaian", "I. RANCANGAN PENILAIAN / ASESMEN", ["Komponen Penilaian", "Teknik / Instrumen", "Indikator / Kriteria", "Bobot (%)"],
            [[a.get(k) for k in ["component", "technique", "indicator", "weight"]] for a in rps.get("assessment_plan", [])], [28, 30, 60, 10])
     _sheet(wb, "J. Rubrik", "J. RUBRIK PENILAIAN", ["Aspek yang Dinilai", "Sangat Baik", "Baik", "Cukup", "Perlu Perbaikan", "Bobot (%)"],

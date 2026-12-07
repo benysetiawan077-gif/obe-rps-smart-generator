@@ -59,7 +59,7 @@ def _ctx(rps: dict) -> str:
 
 def _weekly_brief(rps: dict) -> str:
     return json.dumps([{"minggu": w.get("week"), "sub_cpmk": w.get("sub_cpmk"), "materi": w.get("material"),
-                        "penilaian": w.get("assessment"), "bobot": w.get("weight")} for w in rps.get("weekly_plan", [])], ensure_ascii=False)
+                        "penilaian": w.get("assessment"), "bobot": w.get("weight"), "komponen": w.get("component")} for w in rps.get("weekly_plan", [])], ensure_ascii=False)
 
 
 def _exam_scope(rps: dict, kind: str) -> str:
@@ -69,6 +69,56 @@ def _exam_scope(rps: dict, kind: str) -> str:
     if not any(w.get("sub_cpmk") for w in weeks):
         part = []
     return json.dumps([{"minggu": w.get("week"), "sub_cpmk": w.get("sub_cpmk"), "materi": w.get("material")} for w in part], ensure_ascii=False)
+
+
+def _components(rps: dict) -> list:
+    return [a.get("component") for a in rps.get("assessment_plan", []) if a.get("component")] or ASSESSMENT_COMPONENTS
+
+
+def _targets(rps: dict) -> dict:
+    t = {a.get("component"): _num(a.get("weight")) for a in rps.get("assessment_plan", []) if a.get("component")}
+    return t if abs(sum(t.values()) - 100) < 0.01 else {}
+
+
+def _targets_text(rps: dict) -> str:
+    t = _targets(rps)
+    return f"Jumlah bobot minggu per komponen harus sama dengan rancangan penilaian: {json.dumps(t, ensure_ascii=False)}. " if t else ""
+
+
+def _codes(text: str, known: list) -> list:
+    return [c for c in sorted(known, key=len, reverse=True) if c and re.search(rf"(?<![\w.-]){re.escape(c)}(?![\w.])", text or "")]
+
+
+def _largest_remainder(vals: list, total: int) -> list:
+    s = sum(vals)
+    if s <= 0:
+        return [0] * len(vals)
+    raw = [v * total / s for v in vals]
+    base = [int(x) for x in raw]
+    for i in sorted(range(len(raw)), key=lambda i: raw[i] - base[i], reverse=True)[:total - sum(base)]:
+        base[i] += 1
+    return base
+
+
+def scale_weeks_to_targets(weeks: list, targets: dict) -> list:
+    """Sesuaikan bobot minggu agar total per komponen = bobot rancangan penilaian (I)."""
+    weeks = [dict(w) for w in weeks]
+    for comp, target in targets.items():
+        idx = [i for i, w in enumerate(weeks) if w.get("component") == comp and _num(w.get("weight")) > 0]
+        if not idx:
+            continue
+        new = _largest_remainder([_num(weeks[i]["weight"]) for i in idx], int(round(target)))
+        for i, v in zip(idx, new):
+            weeks[i]["weight"] = str(v)
+    return weeks
+
+
+def weekly_component_sums(weeks: list) -> dict:
+    out: dict = {}
+    for w in weeks:
+        if w.get("component") and _num(w.get("weight")):
+            out[w["component"]] = out.get(w["component"], 0) + _num(w.get("weight"))
+    return out
 
 
 def build_prompt(section: str, rps: dict, opts: dict, settings: dict) -> str:
@@ -99,10 +149,12 @@ def build_prompt(section: str, rps: dict, opts: dict, settings: dict) -> str:
         "weekly_plan": (f"Susun rencana pembelajaran untuk {len(rps.get('weekly_plan', [])) or 16} pertemuan (minggu ke-1 s.d. terakhir). Pertemuan tengah ({(len(rps.get('weekly_plan', [])) or 16)//2}) adalah UTS dan pertemuan terakhir adalah UAS. "
                         f"Setiap baris memuat Sub-CPMK (gunakan kode dan rumusan dari Sub-CPMK yang tersedia), materi/bahan kajian, metode/bentuk pembelajaran, pengalaman belajar/aktivitas mahasiswa (aktivitas dosen dan mahasiswa serta penugasan), "
                         f"alokasi waktu persis '{time_allocation(i.get('sks_t'), i.get('sks_p'), settings['sks'])}', penilaian (teknik, indikator, dan kriteria), bobot (%) berupa angka, dan referensi (nomor referensi utama/pendukung serta bab/halaman bila diketahui, jangan mengarang halaman). "
+                        f"Setiap baris WAJIB memuat 'sub_cpmk_codes' (daftar kode Sub-CPMK yang tersedia: {[x.get('code') for x in rps.get('sub_cpmk', [])]}) dan 'component' (komponen penilaian, pilih persis salah satu: {_components(rps)}; kosongkan bila minggu tanpa bobot). "
+                        f"Seluruh Sub-CPMK harus terjadwal minimal sekali. {_targets_text(rps)}"
                         "Jumlah seluruh bobot minggu harus TEPAT 100. Keluarkan jumlah baris sama dengan jumlah pertemuan.",
-                        '{"weekly_plan":[{"week":"1","sub_cpmk":"...","material":"...","method":"...","activity":"...","time_allocation":"...","assessment":"...","weight":"5","reference":"..."}]}'),
+                        '{"weekly_plan":[{"week":"1","sub_cpmk_codes":["Sub-CPMK-1.1"],"sub_cpmk":"Sub-CPMK-1.1: ...","material":"...","method":"...","activity":"...","time_allocation":"...","assessment":"...","weight":"5","component":"Partisipasi / aktivitas","reference":"..."}]}'),
         "assessment": (f"Susun rancangan penilaian dengan komponen persis berikut (urutan sama): {ASSESSMENT_COMPONENTS}. Isi teknik/instrumen, indikator/kriteria yang spesifik dan terukur terkait CPMK, dan bobot (%) angka. "
-                       f"Selaraskan dengan bobot rencana mingguan: {_weekly_brief(rps)}. Total bobot TEPAT 100 (komponen yang tidak digunakan boleh bobot 0).",
+                       f"Selaraskan dengan bobot rencana mingguan: {_weekly_brief(rps)}. Bobot tiap komponen harus sama dengan jumlah bobot minggu yang memakai komponen itu. Total bobot TEPAT 100 (komponen yang tidak digunakan boleh bobot 0).",
                        '{"assessment_plan":[{"component":"Partisipasi / aktivitas","technique":"...","indicator":"...","weight":"10"}]}'),
         "rubric": ("Buat rubrik penilaian analitik 3–6 aspek yang dinilai (terkait CPMK dan tugas utama mata kuliah). Tiap aspek memuat deskriptor untuk tingkat Sangat Baik, Baik, Cukup, Perlu Perbaikan (sertakan rentang skor, mis. 'Sangat Baik (86–100): ...'), dan bobot (%) angka; total bobot TEPAT 100.",
                    '{"rubric":[{"aspect":"...","very_good":"...","good":"...","fair":"...","needs_improvement":"...","weight":"25"}]}'),
@@ -112,14 +164,14 @@ def build_prompt(section: str, rps: dict, opts: dict, settings: dict) -> str:
                   '{"course_rules":["..."]}'),
         "uts": (f"Susun naskah soal UTS sebanyak {n_q} soal berbasis CPMK/Sub-CPMK yang dibelajarkan pada paruh pertama semester: {_exam_scope(rps, 'uts')}. "
                 "Soal harus spesifik pada substansi mata kuliah (bukan soal umum), sesuai jenjang, dan mengukur capaian. Setiap soal memuat rumusan soal lengkap, CPMK/Sub-CPMK yang diukur, bobot (%), pokok jawaban/indikator jawaban (kunci/pedoman), kriteria/rubrik penilaian per tingkat, dan skor maksimal. "
-                "Total bobot TEPAT 100. Isi juga sifat ujian, durasi, dan petunjuk umum.",
-                '{"identity":{"nature":"Tertutup","duration":"100 menit","instructions":"..."},"questions":[{"question":"...","cpmk":"CPMK-1 / Sub-CPMK-1.1","weight":"20","answer_key":"...","rubric":"...","max_score":"20"}]}'),
+                "Isi 'cpmk_codes' hanya dengan kode CPMK/Sub-CPMK yang tersedia. Total bobot TEPAT 100. Isi juga sifat ujian, durasi, dan petunjuk umum.",
+                '{"identity":{"nature":"Tertutup","duration":"100 menit","instructions":"..."},"questions":[{"question":"...","cpmk_codes":["CPMK-1","Sub-CPMK-1.1"],"cpmk":"CPMK-1 / Sub-CPMK-1.1","weight":"20","answer_key":"...","rubric":"...","max_score":"20"}]}'),
         "uas": (f"Susun naskah soal UAS sebanyak {n_q} soal berbasis CPMK/Sub-CPMK paruh kedua semester serta integrasi seluruh capaian: {_exam_scope(rps, 'uas')}. "
                 "Soal harus spesifik pada substansi mata kuliah, sesuai jenjang, menuntut tingkat berpikir lebih tinggi dari UTS. Setiap soal memuat rumusan soal lengkap, CPMK/Sub-CPMK yang diukur, bobot (%), pokok jawaban/indikator jawaban, kriteria/rubrik penilaian, dan skor maksimal. Total bobot TEPAT 100. Isi juga sifat ujian, durasi, dan petunjuk umum.",
-                '{"identity":{"nature":"Tertutup","duration":"120 menit","instructions":"..."},"questions":[{"question":"...","cpmk":"...","weight":"20","answer_key":"...","rubric":"...","max_score":"20"}]}'),
+                '{"identity":{"nature":"Tertutup","duration":"120 menit","instructions":"..."},"questions":[{"question":"...","cpmk_codes":["CPMK-2","Sub-CPMK-2.1"],"cpmk":"...","weight":"20","answer_key":"...","rubric":"...","max_score":"20"}]}'),
         "question": (f"Buat ulang SATU soal {str(opts.get('exam', 'uts')).upper()} nomor {int(opts.get('index', 0)) + 1} yang lebih baik dan berbeda dari soal sebelumnya: {json.dumps((rps.get('exam_' + str(opts.get('exam', 'uts'))) or {}).get('questions', [{}])[int(opts.get('index', 0))] if (rps.get('exam_' + str(opts.get('exam', 'uts'))) or {}).get('questions') else {}, ensure_ascii=False)}. "
                      f"Cakupan: {_exam_scope(rps, str(opts.get('exam', 'uts')))}. Pertahankan bobot yang sama bila ada.",
-                     '{"question":{"question":"...","cpmk":"...","weight":"20","answer_key":"...","rubric":"...","max_score":"20"}}'),
+                     '{"question":{"question":"...","cpmk_codes":["CPMK-1"],"cpmk":"...","weight":"20","answer_key":"...","rubric":"...","max_score":"20"}}'),
         "quality": ("Periksa konsistensi dan kualitas RPS berikut secara kritis berdasarkan prinsip OBE: keselarasan CPL–CPMK–Sub-CPMK, keterukuran rumusan (kata kerja operasional dan kesesuaian jenjang), kesesuaian materi, metode, aktivitas mahasiswa, dan penilaian, "
                     "konsistensi bobot, kualitas soal UTS/UAS dan rubrik, serta kelengkapan bagian A–P. Berikan skor 0–100 dan temuan beserta rekomendasi perbaikan yang konkret. "
                     f"DATA RPS: {json.dumps({k: rps.get(k) for k in ['cpl','cpmk','sub_cpmk','materials','weekly_plan','assessment_plan','rubric','learning_experience','exam_uts','exam_uas']}, ensure_ascii=False)[:24000]}",
@@ -240,6 +292,24 @@ def rule_checks(rps: dict) -> list:
         qsum = sum(_num(q.get("weight")) for q in filled)
         nokey = [str(q.get("no")) for q in filled if not q.get("answer_key")]
         add(bool(filled) and abs(qsum - 100) < 0.01 and not nokey, f"Soal {label}", f"{len(filled)} soal, total bobot {qsum:g}%" + (f"; tanpa kunci: no {', '.join(nokey)}" if nokey else ""))
+    weeks = rps.get("weekly_plan", [])
+    known_sub = [x.get("code") for x in rps.get("sub_cpmk", []) if x.get("code")]
+    planned = {c for w in weeks for c in (w.get("sub_cpmk_codes") or _codes(w.get("sub_cpmk", ""), known_sub))}
+    missing = [c for c in known_sub if c not in planned]
+    add(bool(known_sub) and not missing, "Cakupan Sub-CPMK di Rencana (H)", "Seluruh Sub-CPMK terjadwal" if known_sub and not missing else f"Belum terjadwal: {', '.join(missing) or 'Sub-CPMK belum ada'}")
+    known_cp = [x.get("code") for x in rps.get("cpmk", []) if x.get("code")]
+    measured = set()
+    for k in ("exam_uts", "exam_uas"):
+        for q in (rps.get(k) or {}).get("questions", []):
+            codes = q.get("cpmk_codes") or _codes(q.get("cpmk", ""), known_cp + known_sub)
+            measured.update(codes)
+            measured.update(s.get("cpmk_code") for s in rps.get("sub_cpmk", []) if s.get("code") in codes)
+    unmeasured = [c for c in known_cp if c not in measured]
+    add(bool(known_cp) and not unmeasured, "CPMK terukur di UTS/UAS", "Seluruh CPMK diukur soal ujian" if known_cp and not unmeasured else f"Belum diukur: {', '.join(unmeasured) or 'CPMK belum ada'}")
+    sums = weekly_component_sums(weeks)
+    diff = [f"{a.get('component')} (I {_num(a.get('weight')):g}% vs H {sums.get(a.get('component'), 0):g}%)" for a in rps.get("assessment_plan", [])
+            if abs(_num(a.get("weight")) - sums.get(a.get("component"), 0)) > 0.01]
+    add(bool(sums) and not diff, "Sinkronisasi Bobot H–I", "Bobot per komponen pada H dan I sudah sama" if sums and not diff else ("Komponen penilaian belum ditetapkan pada rencana mingguan" if not sums else "Berbeda: " + "; ".join(diff)))
     empty_weeks = [w.get("week") for w in rps.get("weekly_plan", []) if not w.get("sub_cpmk") and not w.get("material")]
     add(not empty_weeks, "Kelengkapan Pertemuan", "Seluruh pertemuan terisi" if not empty_weeks else f"Pertemuan kosong: {', '.join(map(str, empty_weeks))}")
     return out
@@ -266,6 +336,13 @@ def normalize_weights(rows: list, key: str = "weight", sync: str = "") -> list:
     return out
 
 
+def _question(n: int, q: dict, rps: dict) -> dict:
+    known = [x.get("code") for x in rps.get("cpmk", []) + rps.get("sub_cpmk", [])]
+    row = {"no": n + 1, **{k: str(q.get(k, "") or "") for k in ["question", "cpmk", "weight", "answer_key", "rubric", "max_score"]}}
+    row["cpmk_codes"] = [str(c) for c in (q.get("cpmk_codes") or []) if str(c) in known] or _codes(row["cpmk"], known)
+    return row
+
+
 def apply_result(section: str, rps: dict, data: dict, opts: dict) -> dict:
     """Kembalikan field yang diperbarui pada dokumen RPS."""
     upd = {}
@@ -282,10 +359,28 @@ def apply_result(section: str, rps: dict, data: dict, opts: dict) -> dict:
     elif section == "references":
         upd["references"] = {"main": [str(x) for x in data.get("main", [])], "supporting": [str(x) for x in data.get("supporting", [])]}
     elif section == "weekly_plan":
-        keys = ["week", "sub_cpmk", "material", "method", "activity", "time_allocation", "assessment", "weight", "reference"]
-        upd["weekly_plan"] = normalize_weights([{k: str(w.get(k, "")) for k in keys} for w in data.get("weekly_plan", [])])
+        keys = ["week", "sub_cpmk", "material", "method", "activity", "time_allocation", "assessment", "weight", "reference", "component"]
+        known = [x.get("code") for x in rps.get("sub_cpmk", [])]
+        comps = _components(rps)
+        rows = []
+        for w in data.get("weekly_plan", []):
+            row = {k: str(w.get(k, "") or "") for k in keys}
+            codes = [str(c) for c in (w.get("sub_cpmk_codes") or []) if str(c) in known] or _codes(row["sub_cpmk"], known)
+            row["sub_cpmk_codes"] = codes
+            if row["component"] not in comps:
+                row["component"] = ""
+            rows.append(row)
+        rows = normalize_weights(rows)
+        targets = _targets(rps)
+        if targets and all(r["component"] or not _num(r["weight"]) for r in rows):
+            rows = scale_weeks_to_targets(rows, targets)
+        upd["weekly_plan"] = rows
     elif section == "assessment":
-        upd["assessment_plan"] = normalize_weights([{k: str(a.get(k, "")) for k in ["component", "technique", "indicator", "weight"]} for a in data.get("assessment_plan", [])])
+        plan = normalize_weights([{k: str(a.get(k, "")) for k in ["component", "technique", "indicator", "weight"]} for a in data.get("assessment_plan", [])])
+        sums = weekly_component_sums(rps.get("weekly_plan", []))
+        if sums and abs(sum(sums.values()) - 100) < 0.01:
+            plan = [{**a, "weight": f"{sums.get(a['component'], 0):g}"} for a in plan]
+        upd["assessment_plan"] = plan
     elif section == "rubric":
         upd["rubric"] = normalize_weights([{k: str(a.get(k, "")) for k in ["aspect", "very_good", "good", "fair", "needs_improvement", "weight"]} for a in data.get("rubric", [])])
     elif section == "learning":
@@ -301,7 +396,7 @@ def apply_result(section: str, rps: dict, data: dict, opts: dict) -> dict:
             if data.get("identity", {}).get(k):
                 ident[k] = str(data["identity"][k])
         exam["identity"] = ident
-        exam["questions"] = normalize_weights([{"no": n + 1, **{k: str(q.get(k, "")) for k in ["question", "cpmk", "weight", "answer_key", "rubric", "max_score"]}} for n, q in enumerate(data.get("questions", []))], sync="max_score")
+        exam["questions"] = normalize_weights([_question(n, q, rps) for n, q in enumerate(data.get("questions", []))], sync="max_score")
         upd[key] = exam
     elif section == "question":
         key = f"exam_{opts.get('exam', 'uts')}"
@@ -311,7 +406,7 @@ def apply_result(section: str, rps: dict, data: dict, opts: dict) -> dict:
         while len(qs) <= idx:
             qs.append(empty_question(len(qs) + 1))
         q = data.get("question", {})
-        qs[idx] = {"no": idx + 1, **{k: str(q.get(k, "")) for k in ["question", "cpmk", "weight", "answer_key", "rubric", "max_score"]}}
+        qs[idx] = _question(idx, q, rps)
         exam["questions"] = qs
         upd[key] = exam
     elif section == "quality":

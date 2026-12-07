@@ -64,7 +64,9 @@ export const EditableTable = ({ columns, rows, onChange, newRow, addLabel = "Tam
               <tr key={i} className="border-t border-[#E5E7EB] align-top bg-white hover:bg-[#FFFDF5]" data-testid={`${testid}-row-${i}`}>
                 {columns.map((c) => (
                   <td key={c.key} className="border-r border-[#E5E7EB] p-0.5">
-                    <textarea className="cell-input" rows={c.rows || 2} value={r[c.key] ?? ""} onChange={(e) => set(i, c.key, e.target.value)} data-testid={`${testid}-${i}-${c.key}`} />
+                    {c.render ? c.render(r, i, (patch) => onChange(rows.map((x, n) => (n === i ? { ...x, ...patch } : x)))) : (
+                      <textarea className="cell-input" rows={c.rows || 2} value={r[c.key] ?? ""} onChange={(e) => set(i, c.key, e.target.value)} data-testid={`${testid}-${i}-${c.key}`} />
+                    )}
                   </td>
                 ))}
                 <td className="p-1">

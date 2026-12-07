@@ -22,6 +22,13 @@ Aplikasi web untuk dosen Indonesia menyusun, mengembangkan, mengelola, dan menge
 - Data master (PT/prodi, profil lulusan, CPL, MK, dosen, referensi, tahun akademik), duplikasi RPS, arsip (soft delete)
 - Admin: API key/model/fallback/temperature/kuota/retry, konversi SKS, daftar regulasi, pengguna & peran
 
+## Iterasi 2 (2026-12-07)
+- Sub-CPMK di Rencana Mingguan (H) dipilih dari daftar (kode tersimpan di `sub_cpmk_codes`, teks otomatis); CPMK/Sub-CPMK soal UTS/UAS dipilih dari daftar (`cpmk_codes`)
+- Kolom internal "Komponen Penilaian" per minggu + panel Sinkronisasi Bobot H↔I (tetapkan otomatis, I mengikuti H, H mengikuti I)
+- Indikator cakupan: Sub-CPMK belum terjadwal, CPMK belum diukur ujian; aturan baru di pemeriksaan kualitas
+- AI: rencana mingguan mengembalikan kode Sub-CPMK & komponen, bobot disesuaikan ke target I; rancangan penilaian mengikuti jumlah bobot H
+
 ## Backlog
+- P1 (admin): nonaktifkan akun, kuota per dosen, pemakaian AI per dosen, log aktivitas, batasi domain email
 - P1: Penanda "(perlu verifikasi)" otomatis pada referensi AI; template alternatif; impor CPL dari Excel
 - P2: Penyimpanan referensi tugas AI ke tasks set; toast tidak menutupi panel; judul mobile ellipsis; aksesibilitas DialogTitle pada drawer

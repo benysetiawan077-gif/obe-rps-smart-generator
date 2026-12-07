@@ -2,8 +2,10 @@ import { Loader2, Plus, RefreshCw, Trash2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { AiButton, Field, SectionHeader, WeightIndicator } from "@/components/editor/fields";
 import { SignatureEditor } from "@/components/editor/sections";
+import { CodePicker, CoverageNote } from "@/components/editor/obe";
+import { codesIn } from "@/lib/obe";
 
-const blankQ = (n) => ({ no: n + 1, question: "", cpmk: "", weight: "", answer_key: "", rubric: "", max_score: "" });
+const blankQ = (n) => ({ no: n + 1, question: "", cpmk: "", cpmk_codes: [], weight: "", answer_key: "", rubric: "", max_score: "" });
 
 export default function SectionExam({ rps, update, gen, busy, kind }) {
   const key = `exam_${kind}`;
@@ -13,6 +15,8 @@ export default function SectionExam({ rps, update, gen, busy, kind }) {
   const set = (patch) => update({ [key]: { ...exam, ...patch } });
   const setId = (k) => (v) => set({ identity: { ...exam.identity, [k]: v } });
   const setQ = (i, k, v) => set({ questions: exam.questions.map((q, n) => (n === i ? { ...q, [k]: v } : q)) });
+  const options = [...rps.cpmk, ...rps.sub_cpmk];
+  const pickCodes = (i, codes) => set({ questions: exam.questions.map((q, n) => (n === i ? { ...q, cpmk_codes: codes, cpmk: codes.join(" / ") } : q)) });
   return (
     <div>
       <SectionHeader letter={letter} title={`NASKAH SOAL UJIAN ${kind === "uts" ? "TENGAH" : "AKHIR"} SEMESTER (${label})`} desc="Soal disusun berdasarkan CPMK/Sub-CPMK, lengkap dengan kunci/pedoman jawaban, rubrik, dan skor maksimal.">
@@ -30,6 +34,7 @@ export default function SectionExam({ rps, update, gen, busy, kind }) {
         <h3 className="font-semibold text-sm">Naskah Soal {label}</h3>
         <WeightIndicator rows={exam.questions} label="Total bobot soal" testid={`${kind}-total-indicator`} />
       </div>
+      <div className="mb-4"><CoverageNote rps={rps} kind="exam" /></div>
       <div className="space-y-4" data-testid={`${kind}-questions`}>
         {exam.questions.map((q, i) => (
           <div key={i} className="rounded-xl border border-[#E5E7EB] bg-white p-4 fade-up" data-testid={`${kind}-question-${i}`}>
@@ -45,7 +50,10 @@ export default function SectionExam({ rps, update, gen, busy, kind }) {
             <div className="grid lg:grid-cols-[1fr_260px] gap-4">
               <Field label="Rumusan Soal" textarea rows={4} value={q.question} onChange={(v) => setQ(i, "question", v)} testid={`${kind}-q-${i}-question`} />
               <div className="grid gap-3">
-                <Field label="CPMK / Sub-CPMK yang Diukur" value={q.cpmk} onChange={(v) => setQ(i, "cpmk", v)} testid={`${kind}-q-${i}-cpmk`} />
+                <div className="space-y-1">
+                  <Field label="CPMK / Sub-CPMK yang Diukur" value={q.cpmk} onChange={(v) => setQ(i, "cpmk", v)} testid={`${kind}-q-${i}-cpmk`} />
+                  <CodePicker testid={`${kind}-q-${i}-cpmk-picker`} placeholder="Pilih CPMK / Sub-CPMK" options={options} value={q.cpmk_codes?.length ? q.cpmk_codes : codesIn(q.cpmk, options.map((o) => o.code))} onChange={(codes) => pickCodes(i, codes)} />
+                </div>
                 <div className="grid grid-cols-2 gap-3">
                   <Field label="Bobot (%)" value={q.weight} onChange={(v) => setQ(i, "weight", v)} testid={`${kind}-q-${i}-weight`} />
                   <Field label="Skor Maksimal" value={q.max_score} onChange={(v) => setQ(i, "max_score", v)} testid={`${kind}-q-${i}-max`} />

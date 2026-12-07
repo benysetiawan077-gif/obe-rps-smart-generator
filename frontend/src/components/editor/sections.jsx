@@ -8,6 +8,8 @@ import { Switch } from "@/components/ui/switch";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { AiButton, EditableTable, Field, ListEditor, SectionHeader, WeightIndicator } from "@/components/editor/fields";
 import { LEVELS, errMsg, useApi, useMe } from "@/lib/api";
+import { CodePicker, ComponentSelect, CoverageNote, WeightSyncPanel } from "@/components/editor/obe";
+import { codesIn, components, subText } from "@/lib/obe";
 
 export const LogoField = ({ path, onChange }) => {
   const api = useApi();
@@ -250,8 +252,19 @@ const WEEK_COLS = [
   { key: "material", label: "Materi / Bahan Kajian", width: 170, rows: 4 }, { key: "method", label: "Metode / Bentuk Pembelajaran", width: 150, rows: 4 },
   { key: "activity", label: "Pengalaman Belajar / Aktivitas Mahasiswa", width: 190, rows: 4 }, { key: "time_allocation", label: "Alokasi Waktu*", width: 120, rows: 4 },
   { key: "assessment", label: "Penilaian: Teknik & Kriteria", width: 180, rows: 4 }, { key: "weight", label: "Bobot (%)", width: 70, rows: 1 },
+  { key: "component", label: "Komponen Penilaian (untuk sinkronisasi)", width: 130 },
   { key: "reference", label: "Referensi", width: 130, rows: 4 },
 ];
+
+const weekColumns = (rps) => WEEK_COLS.map((c) => {
+  if (c.key === "sub_cpmk") return { ...c, render: (r, i, patch) => (
+    <div className="space-y-1">
+      <CodePicker testid={`weekly-sub-picker-${i}`} options={rps.sub_cpmk} value={r.sub_cpmk_codes?.length ? r.sub_cpmk_codes : codesIn(r.sub_cpmk, rps.sub_cpmk.map((x) => x.code))} onChange={(codes) => patch({ sub_cpmk_codes: codes, sub_cpmk: subText(rps, codes) })} />
+      <textarea className="cell-input" rows={3} value={r.sub_cpmk ?? ""} onChange={(e) => patch({ sub_cpmk: e.target.value })} data-testid={`weekly-table-${i}-sub_cpmk`} />
+    </div>) };
+  if (c.key === "component") return { ...c, render: (r, i, patch) => <ComponentSelect testid={`weekly-component-${i}`} value={r.component} options={components(rps)} onChange={(v) => patch({ component: v })} /> };
+  return c;
+});
 
 const timeAlloc = (i, sks) => {
   const t = Number(i.sks_t) || 0; const p = Number(i.sks_p) || 0; const c = sks || { tm: 50, pt: 60, bm: 60, praktik: 170 };
@@ -266,7 +279,7 @@ export const SectionH = ({ rps, update, gen, busy }) => {
   const [count, setCount] = useState(rps.weekly_plan.length);
   useEffect(() => setCount(rps.weekly_plan.length), [rps.weekly_plan.length]);
   const alloc = timeAlloc(rps.identity, me?.sks);
-  const blank = (n) => ({ week: String(n + 1), sub_cpmk: "", material: "", method: "", activity: "", time_allocation: alloc, assessment: "", weight: "", reference: "" });
+  const blank = (n) => ({ week: String(n + 1), sub_cpmk: "", sub_cpmk_codes: [], material: "", method: "", activity: "", time_allocation: alloc, assessment: "", weight: "", component: "", reference: "" });
   const applyCount = () => {
     const n = Math.max(1, Math.min(40, Number(count) || 16));
     const cur = rps.weekly_plan;
@@ -284,7 +297,8 @@ export const SectionH = ({ rps, update, gen, busy }) => {
         <Button variant="outline" size="sm" onClick={() => update({ weekly_plan: rps.weekly_plan.map((w, n) => ({ ...w, week: String(n + 1) })) })} data-testid="weekly-renumber">Urutkan ulang nomor</Button>
         <WeightIndicator rows={rps.weekly_plan} label="Total bobot mingguan" testid="weekly-total-indicator" />
       </div>
-      <EditableTable testid="weekly-table" minWidth={1350} rows={rps.weekly_plan} onChange={(weekly_plan) => update({ weekly_plan })} newRow={blank} addLabel="Tambah pertemuan" columns={WEEK_COLS} />
+      <div className="space-y-3 mb-4"><CoverageNote rps={rps} kind="plan" /><WeightSyncPanel rps={rps} update={update} /></div>
+      <EditableTable testid="weekly-table" minWidth={1500} rows={rps.weekly_plan} onChange={(weekly_plan) => update({ weekly_plan })} newRow={blank} addLabel="Tambah pertemuan" columns={weekColumns(rps)} />
       <p className="text-[11px] text-[#6B7280] mt-3">*Alokasi waktu memuat beban belajar mahasiswa sesuai bobot SKS: tatap muka (TM), penugasan terstruktur (PT), dan belajar mandiri (BM). Konversi menit per SKS dapat diatur administrator sesuai ketentuan yang berlaku.</p>
     </div>
   );
@@ -293,7 +307,7 @@ export const SectionH = ({ rps, update, gen, busy }) => {
 export const SectionI = ({ rps, update, gen, busy }) => (
   <div>
     <SectionHeader letter="I" title="RANCANGAN PENILAIAN / ASESMEN"><AiButton busy={busy === "assessment"} onRun={(o) => gen("assessment", o)} /></SectionHeader>
-    <div className="mb-3"><WeightIndicator rows={rps.assessment_plan} /></div>
+    <div className="mb-3 space-y-3"><WeightIndicator rows={rps.assessment_plan} /><WeightSyncPanel rps={rps} update={update} testid="weight-sync-panel-i" /></div>
     <EditableTable testid="assessment-table" rows={rps.assessment_plan} onChange={(assessment_plan) => update({ assessment_plan })} newRow={() => ({ component: "", technique: "", indicator: "", weight: "" })} addLabel="Tambah komponen"
       columns={[{ key: "component", label: "Komponen Penilaian", width: "22%" }, { key: "technique", label: "Teknik / Instrumen", width: "22%" }, { key: "indicator", label: "Indikator / Kriteria", rows: 3 }, { key: "weight", label: "Bobot (%)", width: 90, rows: 1 }]} />
   </div>
