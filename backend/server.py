@@ -469,6 +469,10 @@ async def admin_put_settings(body: SettingsIn, admin: dict = Depends(require_rol
         upd["gemini_api_key"] = body.gemini_api_key.strip()
     if body.clear_api_key:
         upd["gemini_api_key"] = ""
+    if "daily_quota_per_user" in upd:
+        upd["daily_quota_per_user"] = max(1, upd["daily_quota_per_user"])
+    if "max_retries" in upd:
+        upd["max_retries"] = max(1, min(5, upd["max_retries"]))
     if "regulations" in upd:
         upd["regulations"] = [{"id": r.get("id") or new_id(), "title": str(r.get("title", "")), "note": str(r.get("note", "")), "active": bool(r.get("active", True))} for r in upd["regulations"] if str(r.get("title", "")).strip()]
     upd["updated_at"] = now_iso()
@@ -480,8 +484,8 @@ async def admin_put_settings(body: SettingsIn, admin: dict = Depends(require_rol
 async def admin_test_ai(admin: dict = Depends(require_role("admin"))):
     settings = await get_settings()
     try:
-        out = await call_gemini('Balas hanya dengan JSON {"status":"ok","pesan":"Koneksi Gemini berhasil"}', {**settings, "max_retries": 1}, f"test-{new_id()}")
-        return {"ok": True, "model": settings.get("gemini_model"), "response": out[:300]}
+        out, used = await call_gemini('Balas hanya dengan JSON {"status":"ok","pesan":"Koneksi Gemini berhasil"}', {**settings, "max_retries": 1}, f"test-{new_id()}")
+        return {"ok": True, "model": used, "primary_model": settings.get("gemini_model"), "response": out[:300]}
     except AIError as exc:
         return {"ok": False, "model": settings.get("gemini_model"), "error": str(exc)}
 

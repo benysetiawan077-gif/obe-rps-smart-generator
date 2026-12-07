@@ -210,46 +210,83 @@ def parse_json(text: str):
         raise
 
 
-async def call_gemini(prompt: str, settings: dict, session: str) -> str:
-    key = resolve_gemini_key(settings)
-    if not key:
-        raise AIError("API Key Gemini belum diatur. Minta administrator mengisinya di menu Pengaturan AI.")
-    model = settings.get("gemini_model") or "gemini-3-flash-preview"
-    retries = max(1, int(settings.get("max_retries", 3)))
-    last = None
-    attempt = 0
-    while attempt < retries:
-        attempt += 1
+def _classify(msg: str) -> str:
+    m = msg.lower()
+    if any(x in m for x in ["api key not valid", "api_key_invalid", "permission_denied", '"code": 401', '"code": 403']):
+        return "auth"
+    if "notfounderror" in m or "not_found" in m or '"code": 404' in m:
+        return "notfound"
+    if "429" in m or "resource_exhausted" in m or "ratelimit" in m:
+        flat = m.replace("_", "").replace(" ", "")
+        return "daily" if ("perday" in flat or "limit: 0" in m) else "rate"
+    if "503" in m or "unavailable" in m or "overloaded" in m or "high demand" in m:
+        return "busy"
+    return "other"
+
+
+def model_chain(settings: dict) -> list:
+    chain = [settings.get("gemini_model") or "gemini-3-flash-preview", settings.get("fallback_model")] + list(settings.get("available_models") or [])
+    out = []
+    for m in chain:
+        m = (m or "").strip()
+        if m and m not in out:
+            out.append(m)
+    return out
+
+
+async def _try_model(key: str, model: str, prompt: str, settings: dict, session: str) -> str:
+    tries = max(1, min(3, int(settings.get("max_retries", 3))))
+    kind = "other"
+    for attempt in range(1, tries + 1):
         try:
             chat = LlmChat(api_key=key, session_id=session, system_message=SYSTEM_PROMPT).with_model("gemini", model)
-            temp = float(settings.get("temperature") or 0.6)
-            chat = chat.with_params(temperature=max(0.0, min(1.0, temp)))
+            chat = chat.with_params(temperature=max(0.0, min(1.0, float(settings.get("temperature") or 0.6))))
             return await asyncio.wait_for(chat.send_message(UserMessage(text=prompt)), timeout=240)
-        except Exception as exc:  # noqa: BLE001 - retry on transient provider errors
-            last = exc
-            msg = str(exc).lower()
-            log.warning("Gemini attempt %s failed: %s", attempt, str(exc)[:300])
-            if any(x in msg for x in ["api key not valid", "api_key_invalid", "permission_denied", '"code": 401', '"code": 403']):
-                raise AIError("API Key Gemini tidak valid atau tidak memiliki akses ke model ini.")
-            if "notfounderror" in msg or "not_found" in msg or ("not found" in msg and "model" in msg):
-                raise AIError(f"Model '{model}' tidak ditemukan atau tidak tersedia untuk API Key ini. Ubah model di Pengaturan AI.")
-            if "429" in msg or "resource_exhausted" in msg or "ratelimit" in msg:
-                if "perday" in msg.replace("_", "").replace(" ", ""):
-                    fallback = (settings.get("fallback_model") or "").strip()
-                    if fallback and fallback != model:
-                        log.warning("Daily quota reached on %s, switching to fallback %s", model, fallback)
-                        model = fallback
-                        continue
-                    raise AIError("Kuota harian Gemini pada API Key ini telah habis. Coba lagi besok, ganti model di Pengaturan AI, atau gunakan paket berbayar.")
-                m = re.search(r"retry(?:delay)?[^0-9]{0,12}([\d.]+)\s*s", msg)
-                await asyncio.sleep(min(65.0, max(8.0, float(m.group(1)) + 2 if m else 20.0)))
-                retries = max(retries, 5)
-                continue
-            await asyncio.sleep(2 ** attempt)
-    msg = str(last).lower()
-    if "429" in msg or "quota" in msg or "resource_exhausted" in msg or "ratelimit" in msg:
-        raise AIError("Kuota/batas permintaan Gemini terlampaui. Coba lagi beberapa saat lagi.")
-    raise AIError("Layanan Gemini sedang tidak tersedia. Hasil kerja Anda aman; silakan coba lagi.")
+        except Exception as exc:  # noqa: BLE001 - provider errors are classified below
+            kind = "timeout" if isinstance(exc, asyncio.TimeoutError) else _classify(str(exc))
+            log.warning("Gemini %s attempt %s failed (%s): %s", model, attempt, kind, str(exc)[:200])
+            if kind in ("auth", "notfound", "daily"):
+                break
+            if kind == "rate":
+                m = re.search(r"retry in ([\d.]+)s", str(exc).lower())
+                wait = float(m.group(1)) + 1 if m else 15.0
+                if wait > 45:
+                    break
+                await asyncio.sleep(wait)
+            elif attempt < tries:
+                await asyncio.sleep(3 * attempt)
+    raise _ModelFailed(kind)
+
+
+class _ModelFailed(Exception):
+    def __init__(self, kind: str):
+        super().__init__(kind)
+        self.kind = kind
+
+
+async def call_gemini(prompt: str, settings: dict, session: str) -> tuple[str, str]:
+    """Coba model utama lalu model cadangan secara berurutan; kembalikan (teks, model yang dipakai)."""
+    key = resolve_gemini_key(settings)
+    if not key:
+        raise AIError("API Key Gemini belum diatur. Minta administrator mengisinya di menu Pengaturan Sistem.")
+    kinds = {}
+    for model in model_chain(settings):
+        try:
+            text = await _try_model(key, model, prompt, settings, session)
+            if kinds:
+                log.warning("Gemini fallback used: %s (failed: %s)", model, kinds)
+            return text, model
+        except _ModelFailed as exc:
+            kinds[model] = exc.kind
+            if exc.kind == "auth":
+                raise AIError("API Key Gemini tidak valid atau tidak memiliki akses. Periksa API Key di Pengaturan Sistem.")
+    detail = ", ".join(f"{m}: {k}" for m, k in kinds.items())
+    vals = set(kinds.values())
+    if vals <= {"daily", "rate", "notfound"} and vals & {"daily", "rate"}:
+        raise AIError(f"Kuota Gemini pada API Key ini habis untuk semua model ({detail}). Coba lagi nanti atau gunakan paket berbayar.")
+    if "busy" in vals or "timeout" in vals:
+        raise AIError(f"Server Google Gemini sedang sangat sibuk (high demand) untuk semua model yang dicoba ({detail}). Hasil kerja Anda aman; coba lagi beberapa menit lagi.")
+    raise AIError(f"Gemini gagal merespons ({detail}). Periksa model di Pengaturan Sistem, lalu coba lagi.")
 
 
 async def check_quota(user_id: str, settings: dict):
@@ -441,10 +478,10 @@ async def run_job(job_id: str):
             if not rps:
                 raise AIError("RPS tidak ditemukan")
             prompt = build_prompt(job["section"], rps, opts, settings)
-        raw = await call_gemini(prompt, settings, f"{job['user_id']}-{job_id}")
+        raw, used_model = await call_gemini(prompt, settings, f"{job['user_id']}-{job_id}")
         gen_id = new_id()
         await db.ai_generations.insert_one({"id": gen_id, "user_id": job["user_id"], "rps_id": job.get("rps_id"), "section": job.get("section"),
-                                            "kind": job["kind"], "options": opts, "raw": raw, "model": settings.get("gemini_model"), "created_at": now_iso()})
+                                            "kind": job["kind"], "options": opts, "raw": raw, "model": used_model, "created_at": now_iso()})
         try:
             data = parse_json(raw)
         except Exception:
@@ -459,7 +496,7 @@ async def run_job(job_id: str):
                 await snapshot(rps, f"Sebelum AI: {job['section']}")
             await db.rps.update_one({"id": rps["id"]}, {"$set": {**upd, "updated_at": now_iso()}})
             result = {"updated": list(upd.keys())}
-        await db.ai_jobs.update_one({"id": job_id}, {"$set": {"status": "done", "result": result, "generation_id": gen_id, "updated_at": now_iso()}})
+        await db.ai_jobs.update_one({"id": job_id}, {"$set": {"status": "done", "result": result, "model": used_model, "generation_id": gen_id, "updated_at": now_iso()}})
     except AIError as exc:
         await db.ai_jobs.update_one({"id": job_id}, {"$set": {"status": "error", "error": str(exc), "updated_at": now_iso()}})
     except Exception as exc:  # noqa: BLE001
