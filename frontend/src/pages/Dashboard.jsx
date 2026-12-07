@@ -45,7 +45,7 @@ export default function Dashboard() {
 
       <div className="grid grid-cols-2 lg:grid-cols-4 gap-4" data-testid="dashboard-stats-container">
         <Stat icon={FileText} label="Total RPS" value={s?.total} testid="stat-total" />
-        <Stat icon={Layers3} label="RPS Lengkap A–P" value={s?.complete} testid="stat-complete" />
+        <Stat icon={Layers3} label="RPS Lengkap" value={s?.complete} testid="stat-complete" />
         <Stat icon={ShieldCheck} label="Rata-rata Skor Kualitas" value={s?.avg_quality ?? "—"} testid="stat-quality" />
         <Stat icon={Sparkles} label="Generasi AI" value={s?.ai_generations} testid="stat-ai" />
       </div>
@@ -61,7 +61,7 @@ export default function Dashboard() {
               <button key={r.id} onClick={() => nav(`/rps/${r.id}`)} className="w-full text-left p-4 hover:bg-[#FAF7F2] flex items-center gap-4 transition-colors" data-testid="rps-table-row">
                 <span className={`px-2 py-0.5 rounded border text-[11px] font-semibold ${(LEVELS[r.level] || LEVELS.S1).color}`}>{r.level}</span>
                 <div className="flex-1 min-w-0"><p className="font-medium truncate">{r.course_name || r.title}</p><p className="text-xs text-[#6B7280]">{r.course_code} · {r.academic_year || "-"} · diperbarui {fmtDate(r.updated_at)}</p></div>
-                <div className="w-24 hidden sm:block"><div className="h-1.5 bg-[#F4F5F7] rounded"><div className="h-full rounded bg-[#D4AF37]" style={{ width: `${(r.progress.filled / 16) * 100}%` }} /></div><p className="text-[10px] text-[#6B7280] mt-1">{r.progress.filled}/16 bagian</p></div>
+                <div className="w-24 hidden sm:block"><div className="h-1.5 bg-[#F4F5F7] rounded"><div className="h-full rounded bg-[#D4AF37]" style={{ width: `${(r.progress.filled / r.progress.total) * 100}%` }} /></div><p className="text-[10px] text-[#6B7280] mt-1">{r.progress.filled}/{r.progress.total} bagian</p></div>
               </button>
             ))}
             {s && !s.recent.length && (

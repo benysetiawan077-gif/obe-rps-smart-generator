@@ -15,7 +15,7 @@ const pick = (o) => Object.fromEntries(EDITABLE.filter((k) => k in o).map((k) =>
 
 const SECTION_VIEW = {
   A: SectionA, B: SectionB, C: SectionC, D: SectionD, E: SectionE, F: (p) => <SectionRefs {...p} letter="F" />, G: SectionG, H: SectionH,
-  I: SectionI, J: SectionJ, K: SectionK, L: (p) => <SectionRefs {...p} letter="L" />, M: SectionM, N: SectionN,
+  I: SectionI, J: SectionJ, K: SectionK, M: SectionM, N: SectionN,
   O: (p) => <SectionExam {...p} kind="uts" />, P: (p) => <SectionExam {...p} kind="uas" />,
 };
 

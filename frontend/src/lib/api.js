@@ -69,7 +69,7 @@ export const SECTION_TITLES = [
   ["A", "Identitas Mata Kuliah"], ["B", "Otorisasi / Pengesahan"], ["C", "Capaian Pembelajaran"],
   ["D", "Deskripsi Singkat Mata Kuliah"], ["E", "Bahan Kajian / Materi"], ["F", "Referensi"],
   ["G", "Dosen Pengampu & Prasyarat"], ["H", "Rencana Pembelajaran Semester"], ["I", "Rancangan Penilaian / Asesmen"],
-  ["J", "Rubrik Penilaian"], ["K", "Pengalaman Belajar, Media & Sumber"], ["L", "Daftar Referensi"],
+  ["J", "Rubrik Penilaian"], ["K", "Pengalaman Belajar, Media & Sumber"],
   ["M", "Ketentuan Perkuliahan"], ["N", "Pengesahan"], ["O", "Naskah Soal UTS"], ["P", "Naskah Soal UAS"],
 ];
 

@@ -2,7 +2,10 @@
 import asyncio
 import json
 import logging
+import os
 import re
+
+import httpx
 from datetime import datetime, timezone
 
 from emergentintegrations.llm.chat import LlmChat, UserMessage
@@ -225,17 +228,33 @@ def _classify(msg: str) -> str:
 
 
 def model_chain(settings: dict) -> list:
-    chain = [settings.get("gemini_model") or "gemini-3-flash-preview", settings.get("fallback_model")] + list(settings.get("available_models") or [])
     out = []
-    for m in chain:
+    for m in (settings.get("gemini_model") or "gemini-3-flash-preview", settings.get("fallback_model")):
         m = (m or "").strip()
         if m and m not in out:
             out.append(m)
     return out
 
 
+class _ModelFailed(Exception):
+    def __init__(self, kind: str):
+        super().__init__(kind)
+        self.kind = kind
+
+
+def _retry_wait(kind: str, text: str, attempt: int, tries: int):
+    """Detik tunggu sebelum mencoba lagi, atau None bila sebaiknya langsung pindah provider."""
+    if kind in ("auth", "notfound", "daily", "paid") or attempt >= tries:
+        return None
+    if kind == "rate":
+        m = re.search(r"retry in ([\d.]+)s", text.lower())
+        wait = float(m.group(1)) + 1 if m else 5.0
+        return wait if wait <= 10 else None
+    return 3.0 * attempt
+
+
 async def _try_model(key: str, model: str, prompt: str, settings: dict, session: str) -> str:
-    tries = max(1, min(3, int(settings.get("max_retries", 3))))
+    tries = max(1, min(2, int(settings.get("max_retries", 2))))
     kind = "other"
     for attempt in range(1, tries + 1):
         try:
@@ -245,23 +264,11 @@ async def _try_model(key: str, model: str, prompt: str, settings: dict, session:
         except Exception as exc:  # noqa: BLE001 - provider errors are classified below
             kind = "timeout" if isinstance(exc, asyncio.TimeoutError) else _classify(str(exc))
             log.warning("Gemini %s attempt %s failed (%s): %s", model, attempt, kind, str(exc)[:200])
-            if kind in ("auth", "notfound", "daily"):
+            wait = _retry_wait(kind, str(exc), attempt, tries)
+            if wait is None:
                 break
-            if kind == "rate":
-                m = re.search(r"retry in ([\d.]+)s", str(exc).lower())
-                wait = float(m.group(1)) + 1 if m else 15.0
-                if wait > 45:
-                    break
-                await asyncio.sleep(wait)
-            elif attempt < tries:
-                await asyncio.sleep(3 * attempt)
+            await asyncio.sleep(wait)
     raise _ModelFailed(kind)
-
-
-class _ModelFailed(Exception):
-    def __init__(self, kind: str):
-        super().__init__(kind)
-        self.kind = kind
 
 
 _EXHAUSTED: dict = {}
@@ -271,33 +278,163 @@ def _today() -> str:
     return datetime.now(timezone.utc).date().isoformat()
 
 
-async def call_gemini(prompt: str, settings: dict, session: str) -> tuple[str, str]:
-    """Coba model utama lalu model cadangan secara berurutan; kembalikan (teks, model yang dipakai)."""
-    key = resolve_gemini_key(settings)
-    if not key:
-        raise AIError("API Key Gemini belum diatur. Minta administrator mengisinya di menu Pengaturan Sistem.")
-    kinds = {}
+async def _gemini(prompt: str, settings: dict, session: str, key: str) -> tuple[str, str]:
     chain = model_chain(settings)
     fresh = [m for m in chain if _EXHAUSTED.get((key[-6:], m)) != _today()]
-    for model in fresh or chain:
+    kinds = []
+    for model in fresh or chain[:1]:
         try:
-            text = await _try_model(key, model, prompt, settings, session)
-            if kinds:
-                log.warning("Gemini fallback used: %s (failed: %s)", model, kinds)
-            return text, model
+            return await _try_model(key, model, prompt, settings, session), model
         except _ModelFailed as exc:
-            kinds[model] = exc.kind
+            kinds.append(exc.kind)
             if exc.kind == "daily":
                 _EXHAUSTED[(key[-6:], model)] = _today()
             if exc.kind == "auth":
-                raise AIError("API Key Gemini tidak valid atau tidak memiliki akses. Periksa API Key di Pengaturan Sistem.")
-    detail = ", ".join(f"{m}: {k}" for m, k in kinds.items())
-    vals = set(kinds.values())
-    if vals <= {"daily", "rate", "notfound"} and vals & {"daily", "rate"}:
-        raise AIError(f"Kuota Gemini pada API Key ini habis untuk semua model ({detail}). Coba lagi nanti atau gunakan paket berbayar.")
-    if "busy" in vals or "timeout" in vals:
-        raise AIError(f"Server Google Gemini sedang sangat sibuk (high demand) untuk semua model yang dicoba ({detail}). Hasil kerja Anda aman; coba lagi beberapa menit lagi.")
-    raise AIError(f"Gemini gagal merespons ({detail}). Periksa model di Pengaturan Sistem, lalu coba lagi.")
+                break
+    raise _ModelFailed("auth" if "auth" in kinds else ("busy" if "busy" in kinds else (kinds[-1] if kinds else "other")))
+
+
+# ---------- AI Provider Manager: Gemini (utama) -> Groq -> OpenRouter ----------
+PROVIDER_NAMES = {"gemini": "Google Gemini", "groq": "Groq", "openrouter": "OpenRouter"}
+COMPAT = {"groq": ("https://api.groq.com/openai/v1/chat/completions", "GROQ_API_KEY"),
+          "openrouter": ("https://openrouter.ai/api/v1/chat/completions", "OPENROUTER_API_KEY")}
+DEFAULT_PROVIDERS = {
+    "gemini": {"enabled": True, "priority": 1},
+    "groq": {"enabled": True, "priority": 2, "model": "openai/gpt-oss-120b", "api_key": ""},
+    "openrouter": {"enabled": True, "priority": 3, "model": "openrouter/free", "api_key": ""},
+}
+_STATUS: dict = {}
+COOLDOWN = {"rate": 60, "busy": 60, "timeout": 60, "other": 30}
+
+
+def provider_config(settings: dict) -> list:
+    saved = settings.get("providers") or {}
+    out = [{"id": pid, **base, **(saved.get(pid) or {})} for pid, base in DEFAULT_PROVIDERS.items()]
+    return sorted(out, key=lambda p: int(p.get("priority") or 9))
+
+
+def provider_key(pid: str, cfg: dict, settings: dict) -> str:
+    if pid == "gemini":
+        return resolve_gemini_key(settings)
+    return (cfg.get("api_key") or os.environ.get(COMPAT[pid][1]) or "").strip()
+
+
+def is_free_model(pid: str, model: str) -> bool:
+    if pid == "openrouter":
+        return model == "openrouter/free" or model.endswith(":free")
+    return True
+
+
+def _mark(pid: str, ok: bool, kind: str = "", model: str = ""):
+    now = datetime.now(timezone.utc)
+    st = _STATUS.setdefault(pid, {})
+    if ok:
+        st.update({"state": "ok", "last_ok_at": now.isoformat(), "model": model, "cooldown_until": 0, "last_error": ""})
+        return
+    if kind == "daily":
+        until = datetime(now.year, now.month, now.day, tzinfo=timezone.utc).timestamp() + 86400
+    else:
+        until = now.timestamp() + COOLDOWN.get(kind, 0) if kind in COOLDOWN else 0
+    st.update({"state": "error", "last_error": kind, "last_error_at": now.isoformat(), "cooldown_until": until})
+
+
+def provider_status(settings: dict) -> list:
+    now = datetime.now(timezone.utc).timestamp()
+    out = []
+    for p in provider_config(settings):
+        st = dict(_STATUS.get(p["id"], {}))
+        st["cooling_down"] = st.get("cooldown_until", 0) > now
+        out.append({"id": p["id"], "name": PROVIDER_NAMES[p["id"]], "has_key": bool(provider_key(p["id"], p, settings)), **st})
+    return out
+
+
+def _http_kind(code: int, text: str) -> str:
+    t = text.lower()
+    if code == 429:
+        return "daily" if ("per day" in t or "daily" in t or "per-day" in t) else "rate"
+    if code in (401, 403):
+        return "auth"
+    if code == 402:
+        return "paid"
+    if code == 404:
+        return "notfound"
+    if code in (408, 500, 502, 503, 504):
+        return "busy"
+    return "other"
+
+
+async def _compat(pid: str, key: str, model: str, prompt: str, settings: dict) -> str:
+    url = COMPAT[pid][0]
+    headers = {"Authorization": f"Bearer {key}", "Content-Type": "application/json"}
+    if pid == "openrouter":
+        headers.update({"HTTP-Referer": os.environ.get("APP_PUBLIC_URL", "https://emergent.sh"), "X-Title": "OBE-RPS Smart Generator"})
+    body = {"model": model, "temperature": max(0.0, min(1.0, float(settings.get("temperature") or 0.6))),
+            "messages": [{"role": "system", "content": SYSTEM_PROMPT}, {"role": "user", "content": prompt}]}
+    tries = 2
+    kind = "other"
+    for attempt in range(1, tries + 1):
+        try:
+            async with httpx.AsyncClient(timeout=180) as c:
+                r = await c.post(url, json=body, headers=headers)
+            if r.status_code == 200:
+                content = ((r.json().get("choices") or [{}])[0].get("message") or {}).get("content") or ""
+                if content.strip():
+                    return content
+                kind = "other"
+            else:
+                kind = _http_kind(r.status_code, r.text)
+                log.warning("%s %s attempt %s failed (%s): %s", pid, model, attempt, kind, r.text[:200])
+            wait = _retry_wait(kind, r.text if r.status_code != 200 else "", attempt, tries)
+        except httpx.TimeoutException:
+            kind, wait = "timeout", None
+        if wait is None:
+            break
+        await asyncio.sleep(wait)
+    raise _ModelFailed(kind)
+
+
+KIND_TEXT = {"daily": "kuota harian habis", "rate": "batas per menit", "busy": "server sibuk", "timeout": "tidak merespons",
+             "auth": "API key tidak valid", "notfound": "model tidak ditemukan", "paid": "model berbayar/kredit habis",
+             "nokey": "API key belum diisi", "disabled": "nonaktif", "cooldown": "jeda sementara", "notfree": "model bukan free tier", "other": "gagal"}
+
+
+async def call_ai(prompt: str, settings: dict, session: str, only: str | None = None) -> tuple[str, str]:
+    """Satu permintaan, provider dicoba berurutan (tidak paralel). Kembalikan (teks, label provider · model)."""
+    tried = {}
+    now = datetime.now(timezone.utc).timestamp()
+    for p in provider_config(settings):
+        pid = p["id"]
+        if only and pid != only:
+            continue
+        if not only and not p.get("enabled", True):
+            continue
+        key = provider_key(pid, p, settings)
+        if not key:
+            tried[pid] = "nokey"
+            continue
+        if not only and _STATUS.get(pid, {}).get("cooldown_until", 0) > now:
+            tried[pid] = "cooldown"
+            continue
+        model = settings.get("gemini_model") if pid == "gemini" else (p.get("model") or "").strip()
+        if pid != "gemini" and not is_free_model(pid, model):
+            tried[pid] = "notfree"
+            continue
+        try:
+            if pid == "gemini":
+                text, model = await _gemini(prompt, settings, session, key)
+            else:
+                text = await _compat(pid, key, model, prompt, settings)
+            _mark(pid, True, model=model)
+            if tried:
+                log.warning("AI fallback used: %s (%s); skipped %s", pid, model, tried)
+            return text, f"{PROVIDER_NAMES[pid]} · {model}"
+        except _ModelFailed as exc:
+            _mark(pid, False, exc.kind)
+            tried[pid] = exc.kind
+    detail = "; ".join(f"{PROVIDER_NAMES[k]}: {KIND_TEXT.get(v, v)}" for k, v in tried.items()) or "tidak ada provider aktif"
+    if set(tried.values()) <= {"daily", "rate", "cooldown", "paid", "nokey", "busy", "timeout"} and tried:
+        raise AIError(f"Semua penyedia AI sedang terbatas ({detail}). Hasil kerja Anda aman; coba lagi beberapa saat lagi.")
+    raise AIError(f"AI gagal merespons ({detail}). Periksa Pengaturan Sistem › Penyedia AI.")
 
 
 async def check_quota(user_id: str, settings: dict):
@@ -489,7 +626,7 @@ async def run_job(job_id: str):
             if not rps:
                 raise AIError("RPS tidak ditemukan")
             prompt = build_prompt(job["section"], rps, opts, settings)
-        raw, used_model = await call_gemini(prompt, settings, f"{job['user_id']}-{job_id}")
+        raw, used_model = await call_ai(prompt, settings, f"{job['user_id']}-{job_id}")
         gen_id = new_id()
         await db.ai_generations.insert_one({"id": gen_id, "user_id": job["user_id"], "rps_id": job.get("rps_id"), "section": job.get("section"),
                                             "kind": job["kind"], "options": opts, "raw": raw, "model": used_model, "created_at": now_iso()})

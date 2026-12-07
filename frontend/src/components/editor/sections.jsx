@@ -226,7 +226,7 @@ export const SectionRefs = ({ rps, update, gen, busy, letter = "F" }) => {
   const refs = rps.references || { main: [], supporting: [] };
   return (
     <div>
-      <SectionHeader letter={letter} title={letter === "F" ? "REFERENSI" : "DAFTAR REFERENSI"} desc="Bagian F dan L menggunakan data referensi yang sama. Verifikasi setiap referensi hasil AI sebelum digunakan.">
+      <SectionHeader letter={letter} title="REFERENSI" desc="Daftar referensi utama dan pendukung (bagian L Daftar Referensi tidak digunakan agar tidak ganda). Verifikasi setiap referensi hasil AI sebelum digunakan.">
         <AiButton label="Rekomendasikan referensi" busy={busy === "references"} onRun={(o) => gen("references", o)} testid={`ai-generate-references-${letter}`} />
       </SectionHeader>
       <div className="grid lg:grid-cols-2 gap-6">

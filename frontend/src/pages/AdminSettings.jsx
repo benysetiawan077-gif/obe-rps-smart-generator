@@ -36,6 +36,45 @@ const Users = () => {
   );
 };
 
+const STATUS_TEXT = { daily: "kuota harian habis", rate: "batas per menit", busy: "server sibuk", timeout: "tidak merespons", auth: "API key tidak valid", notfound: "model tidak ditemukan", paid: "kredit/berbayar", other: "gagal" };
+
+const ProviderCard = ({ s, setS, keys, setKeys, onSave, onTest, testing }) => {
+  const setP = (id, patch) => setS({ ...s, providers: s.providers.map((p) => (p.id === id ? { ...p, ...patch } : p)) });
+  const st = Object.fromEntries((s.provider_status || []).map((x) => [x.id, x]));
+  return (
+    <Card title="Penyedia AI & Fallback Otomatis" desc="Urutan: prioritas terkecil dicoba lebih dulu. Jika terkena limit (429), kuota habis, atau gangguan, sistem pindah ke provider berikutnya, lalu kembali ke provider utama setelah jeda. Hanya model free tier yang dipakai (OpenRouter wajib berakhiran :free atau openrouter/free).">
+      <div className="space-y-3">
+        {s.providers.map((p) => {
+          const x = st[p.id] || {};
+          const badge = !x.has_key ? ["bg-gray-100 text-gray-700", "API key belum diisi"] : x.cooling_down ? ["bg-amber-50 text-amber-800", `Jeda: ${STATUS_TEXT[x.last_error] || x.last_error}`] : x.state === "ok" ? ["bg-green-50 text-green-800", `Normal · ${x.model}`] : x.state === "error" ? ["bg-red-50 text-red-800", `Terakhir gagal: ${STATUS_TEXT[x.last_error] || x.last_error}`] : ["bg-blue-50 text-blue-800", "Siap"];
+          return (
+            <div key={p.id} className="rounded-lg border p-4 grid gap-3 md:grid-cols-[180px_90px_1fr_1fr_auto] items-end" data-testid={`provider-row-${p.id}`}>
+              <div className="space-y-2">
+                <p className="font-semibold text-sm">{p.id === "gemini" ? "Google Gemini" : p.id === "groq" ? "Groq" : "OpenRouter"}{p.id === "gemini" ? " (utama)" : ""}</p>
+                <div className="flex items-center gap-2"><Switch checked={p.enabled} onCheckedChange={(v) => setP(p.id, { enabled: v })} data-testid={`provider-enabled-${p.id}`} /><span className="text-xs">{p.enabled ? "Aktif" : "Nonaktif"}</span></div>
+                <span className={`inline-block text-[11px] px-2 py-0.5 rounded ${badge[0]}`} data-testid={`provider-status-${p.id}`}>{badge[1]}</span>
+              </div>
+              <Field label="Prioritas" type="number" value={p.priority} onChange={(v) => setP(p.id, { priority: v })} testid={`provider-priority-${p.id}`} />
+              {p.id === "gemini" ? <p className="text-xs text-[#6B7280] md:col-span-2">Model & API Key Gemini diatur pada kartu "Integrasi Google Gemini" di atas.</p> : (
+                <>
+                  <Field label="Model (free tier)" value={p.model} onChange={(v) => setP(p.id, { model: v })} testid={`provider-model-${p.id}`} />
+                  <div className="space-y-1.5"><Label className="text-xs font-semibold">API Key</Label>
+                    <Input type="password" value={keys[p.id] || ""} onChange={(e) => setKeys({ ...keys, [p.id]: e.target.value })} placeholder={p.api_key_masked ? `Tersimpan: ${p.api_key_masked}` : p.has_env_key ? "Memakai kunci dari environment server" : "Masukkan API Key"} className="bg-white" data-testid={`provider-key-${p.id}`} /></div>
+                </>
+              )}
+              <Button variant="outline" size="sm" onClick={() => onTest(p.id)} disabled={!!testing} data-testid={`provider-test-${p.id}`}>{testing === p.id ? <Loader2 className="w-4 h-4 mr-1 animate-spin" /> : <Plug className="w-4 h-4 mr-1" />}Uji</Button>
+            </div>
+          );
+        })}
+      </div>
+      <div className="flex gap-2">
+        <Button className="bg-[#7F0020] hover:bg-[#5B0017]" onClick={onSave} data-testid="save-providers-btn">Simpan Penyedia AI</Button>
+        <Button variant="outline" onClick={() => onTest("")} disabled={!!testing} data-testid="test-fallback-btn">{testing === "auto" ? <Loader2 className="w-4 h-4 mr-1 animate-spin" /> : <Plug className="w-4 h-4 mr-1" />}Uji rantai otomatis</Button>
+      </div>
+    </Card>
+  );
+};
+
 export default function AdminSettings() {
   const api = useApi();
   const me = useMe();
@@ -44,6 +83,7 @@ export default function AdminSettings() {
   const [ov, setOv] = useState(null);
   const [testing, setTesting] = useState(false);
   const [customModel, setCustomModel] = useState("");
+  const [pkeys, setPkeys] = useState({});
   useEffect(() => {
     if (me?.role !== "admin") return;
     api.get("/admin/settings").then((r) => setS(r.data));
@@ -57,13 +97,18 @@ export default function AdminSettings() {
       const body = { gemini_model: s.gemini_model, fallback_model: s.fallback_model || "", available_models: s.available_models, temperature: Number(s.temperature), daily_quota_per_user: Number(s.daily_quota_per_user),
         max_retries: Number(s.max_retries), sks: Object.fromEntries(Object.entries(s.sks).map(([k, v]) => [k, Number(v)])), regulations: s.regulations, ...extra };
       if (key.trim()) body.gemini_api_key = key.trim();
+      body.providers = Object.fromEntries(s.providers.map((p) => [p.id, { enabled: p.enabled, priority: Number(p.priority) || 9, model: p.model, api_key: pkeys[p.id] || "" }]));
       const { data } = await api.put("/admin/settings", body);
-      setS(data); setKey(""); toast.success("Pengaturan tersimpan"); me.reload();
+      setS(data); setKey(""); setPkeys({}); toast.success("Pengaturan tersimpan"); me.reload();
     } catch (e) { toast.error(errMsg(e)); }
   };
-  const test = async () => {
-    setTesting(true);
-    try { const { data } = await api.post("/admin/test-ai"); data.ok ? toast.success(`Koneksi berhasil (${data.model})`) : toast.error(data.error); } catch (e) { toast.error(errMsg(e)); } finally { setTesting(false); }
+  const test = async (provider = "gemini") => {
+    setTesting(provider || "auto");
+    try {
+      const { data } = await api.post("/admin/test-ai", null, { params: { provider } });
+      data.ok ? toast.success(`Koneksi berhasil: ${data.model}`) : toast.error(data.error);
+      setS((cur) => ({ ...cur, provider_status: data.provider_status }));
+    } catch (e) { toast.error(errMsg(e)); } finally { setTesting(false); }
   };
   const setReg = (i, patch) => setS({ ...s, regulations: s.regulations.map((r, n) => (n === i ? { ...r, ...patch } : r)) });
 
@@ -92,9 +137,10 @@ export default function AdminSettings() {
         </div>
         <div className="flex gap-2">
           <Button className="bg-[#7F0020] hover:bg-[#5B0017]" onClick={() => save()} data-testid="save-settings-btn">Simpan Pengaturan</Button>
-          <Button variant="outline" onClick={test} disabled={testing} data-testid="test-ai-btn">{testing ? <Loader2 className="w-4 h-4 mr-1 animate-spin" /> : <Plug className="w-4 h-4 mr-1" />}Uji Koneksi</Button>
+          <Button variant="outline" onClick={() => test("gemini")} disabled={!!testing} data-testid="test-ai-btn">{testing === "gemini" ? <Loader2 className="w-4 h-4 mr-1 animate-spin" /> : <Plug className="w-4 h-4 mr-1" />}Uji Koneksi</Button>
         </div>
       </Card>
+      <ProviderCard s={s} setS={setS} keys={pkeys} setKeys={setPkeys} onSave={() => save()} onTest={test} testing={testing} />
       <Card title="Konversi Beban Belajar per SKS (menit/minggu)" desc="Sesuaikan dengan ketentuan yang berlaku di perguruan tinggi Anda. Digunakan untuk kolom Alokasi Waktu (TM/PT/BM).">
         <div className="grid grid-cols-2 sm:grid-cols-4 gap-4">
           {[["tm", "Tatap Muka (TM)"], ["pt", "Penugasan Terstruktur (PT)"], ["bm", "Belajar Mandiri (BM)"], ["praktik", "Praktik / Praktikum"]].map(([k, l]) => <Field key={k} label={l} type="number" value={s.sks[k]} onChange={(v) => setS({ ...s, sks: { ...s.sks, [k]: v } })} testid={`sks-${k}-input`} />)}

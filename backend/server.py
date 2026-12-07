@@ -16,7 +16,7 @@ from core import (IN_ENV, RANK, ROLES, client, current_member, db, effective_rol
                   require_role, resolve_gemini_key)
 from clerk_auth import clerk_router
 from rps_schema import SECTIONS, default_rps, section_progress, time_allocation
-from ai_service import AIError, call_gemini, run_job
+from ai_service import AIError, COMPAT, call_ai, provider_config, provider_status, run_job
 from export_docx import build_docx
 from export_html import build_html, build_pdf
 from export_xlsx import build_xlsx
@@ -427,7 +427,7 @@ async def stats(member: dict = Depends(current_member)):
     docs = await db.rps.find({"user_id": uid, "deleted": {"$ne": True}}, {"_id": 0}).sort("updated_at", -1).to_list(500)
     scores = [(d.get("quality") or {}).get("score") for d in docs if (d.get("quality") or {}).get("score") is not None]
     by_level = {lv: sum(1 for d in docs if d.get("identity", {}).get("level") == lv) for lv in ("S1", "S2", "S3")}
-    complete = sum(1 for d in docs if section_progress(d)["filled"] == 16)
+    complete = sum(1 for d in docs if section_progress(d)["filled"] == section_progress(d)["total"])
     return {"total": len(docs), "complete": complete, "avg_quality": round(sum(scores) / len(scores)) if scores else None,
             "by_level": by_level, "courses": len({d.get("identity", {}).get("course_code") for d in docs if d.get("identity", {}).get("course_code")}),
             "ai_generations": await db.ai_generations.count_documents({"user_id": uid}),
@@ -444,8 +444,12 @@ def _mask(key: str) -> str:
 async def admin_get_settings(admin: dict = Depends(require_role("admin"))):
     s = await get_settings()
     own = s.get("gemini_api_key") or ""
-    return {**{k: v for k, v in s.items() if k != "gemini_api_key"}, "gemini_api_key_masked": _mask(own),
-            "has_custom_key": bool(own), "has_env_key": bool(os.environ.get("GEMINI_API_KEY"))}
+    providers = [{**{k: v for k, v in p.items() if k != "api_key"}, "api_key_masked": _mask(p.get("api_key") or ""),
+                  "has_env_key": bool(os.environ.get(COMPAT[p["id"]][1])) if p["id"] in COMPAT else bool(os.environ.get("GEMINI_API_KEY"))}
+                 for p in provider_config(s)]
+    return {**{k: v for k, v in s.items() if k not in ("gemini_api_key", "providers")}, "gemini_api_key_masked": _mask(own),
+            "has_custom_key": bool(own), "has_env_key": bool(os.environ.get("GEMINI_API_KEY")),
+            "providers": providers, "provider_status": provider_status(s)}
 
 
 class SettingsIn(BaseModel):
@@ -459,12 +463,27 @@ class SettingsIn(BaseModel):
     max_retries: Optional[int] = None
     sks: Optional[dict[str, int]] = None
     regulations: Optional[list[dict]] = None
+    providers: Optional[dict[str, dict]] = None
 
 
 @api.put("/admin/settings")
 async def admin_put_settings(body: SettingsIn, admin: dict = Depends(require_role("admin"))):
     await get_settings()
-    upd = {k: v for k, v in body.model_dump().items() if v is not None and k not in ("gemini_api_key", "clear_api_key")}
+    current = await get_settings()
+    upd = {k: v for k, v in body.model_dump().items() if v is not None and k not in ("gemini_api_key", "clear_api_key", "providers")}
+    if body.providers:
+        saved = dict(current.get("providers") or {})
+        for pid, cfg in body.providers.items():
+            if pid not in ("gemini", "groq", "openrouter"):
+                continue
+            old = dict(saved.get(pid) or {})
+            new = {"enabled": bool(cfg.get("enabled", old.get("enabled", True))), "priority": int(cfg.get("priority") or old.get("priority") or 9)}
+            if pid != "gemini":
+                new["model"] = str(cfg.get("model") or old.get("model") or "").strip()
+                key = str(cfg.get("api_key") or "").strip()
+                new["api_key"] = "" if cfg.get("clear_api_key") else (key or old.get("api_key", ""))
+            saved[pid] = new
+        upd["providers"] = saved
     if body.gemini_api_key and body.gemini_api_key.strip():
         upd["gemini_api_key"] = body.gemini_api_key.strip()
     if body.clear_api_key:
@@ -481,13 +500,13 @@ async def admin_put_settings(body: SettingsIn, admin: dict = Depends(require_rol
 
 
 @api.post("/admin/test-ai")
-async def admin_test_ai(admin: dict = Depends(require_role("admin"))):
+async def admin_test_ai(provider: str = "", admin: dict = Depends(require_role("admin"))):
     settings = await get_settings()
     try:
-        out, used = await call_gemini('Balas hanya dengan JSON {"status":"ok","pesan":"Koneksi Gemini berhasil"}', {**settings, "max_retries": 1}, f"test-{new_id()}")
-        return {"ok": True, "model": used, "primary_model": settings.get("gemini_model"), "response": out[:300]}
+        out, used = await call_ai('Balas hanya dengan JSON {"status":"ok","pesan":"Koneksi berhasil"}', {**settings, "max_retries": 1}, f"test-{new_id()}", only=provider or None)
+        return {"ok": True, "model": used, "provider": provider or "auto", "response": out[:300], "provider_status": provider_status(settings)}
     except AIError as exc:
-        return {"ok": False, "model": settings.get("gemini_model"), "error": str(exc)}
+        return {"ok": False, "provider": provider or "auto", "error": str(exc), "provider_status": provider_status(settings)}
 
 
 @api.get("/admin/overview")

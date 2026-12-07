@@ -66,7 +66,7 @@ export default function RpsArchive() {
                 <td className="p-3"><p className="font-medium">{r.course_name || r.title}</p><p className="text-xs text-[#6B7280]">{r.course_code} · {r.study_program}</p></td>
                 <td className="p-3 text-center"><span className={`px-2 py-0.5 rounded border text-[11px] font-semibold ${(LEVELS[r.level] || LEVELS.S1).color}`}>{r.level}</span></td>
                 <td className="p-3 text-center text-xs">{r.semester || "-"} / {r.academic_year || "-"}</td>
-                <td className="p-3 text-center text-xs">{r.progress.filled}/16</td>
+                <td className="p-3 text-center text-xs">{r.progress.filled}/{r.progress.total}</td>
                 <td className="p-3 text-center font-semibold text-[#7F0020]">{r.quality_score ?? "—"}</td>
                 <td className="p-3 text-center text-xs">{fmtDate(r.updated_at)}</td>
                 <td className="p-3"><div className="flex justify-end gap-1">

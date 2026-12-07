@@ -272,10 +272,6 @@ def build_docx(rps: dict, logo_bytes: bytes | None = None) -> bytes:
     for n, (k, _) in enumerate(LEARNING_KEYS):
         set_cell(T[11].rows[n + 1].cells[1], le.get(k, ""))
 
-    # L
-    main, sup = refs.get("main", []), refs.get("supporting", [])
-    rows = [(main[k] if k < len(main) else "", sup[k] if k < len(sup) else "") for k in range(max(len(main), len(sup), 1))]
-    replace_rows(T[12], 1, 4, rows, lambda row, n, it: (set_cell(row.cells[0], str(n + 1)), set_cell(row.cells[1], it[0]), set_cell(row.cells[2], it[1])))
 
     # M
     set_cell(T[13].rows[1].cells[0], numbered(rps.get("course_rules", [])))
@@ -320,6 +316,15 @@ def build_docx(rps: dict, logo_bytes: bytes | None = None) -> bytes:
                 if el.tag == qn("w:p"):
                     body.remove(el)
                 el = nxt
+
+    # L dihapus: referensi cukup di bagian F
+    tbl_l = T[12]._tbl
+    prev = tbl_l.getprevious()
+    while prev is not None and prev.tag == qn("w:p") and "L. DAFTAR REFERENSI" not in "".join(prev.itertext()) and not "".join(prev.itertext()).strip():
+        prev = prev.getprevious()
+    if prev is not None and "L. DAFTAR REFERENSI" in "".join(prev.itertext()):
+        prev.getparent().remove(prev)
+    tbl_l.getparent().remove(tbl_l)
 
     add_page_number_footer(doc, f"{i.get('institution') or '[NAMA PERGURUAN TINGGI]'}  |  RPS {i.get('course_name') or ''}".strip())
     out = io.BytesIO()

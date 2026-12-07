@@ -70,7 +70,7 @@ def build_xlsx(rps: dict) -> bytes:
     _sheet(wb, "K. Pengalaman", "K. PENGALAMAN BELAJAR, MEDIA, DAN SUMBER PEMBELAJARAN", ["Komponen", "Uraian"], [(lab, le.get(k)) for k, lab in LEARNING_KEYS], [40, 100])
     refs = rps.get("references") or {}
     main, sup = refs.get("main", []), refs.get("supporting", [])
-    _sheet(wb, "L. Referensi", "L. DAFTAR REFERENSI", ["No.", "Referensi Utama / Wajib", "Referensi Pendukung"],
+    _sheet(wb, "F. Referensi", "F. REFERENSI", ["No.", "Referensi Utama / Wajib", "Referensi Pendukung"],
            [(k + 1, main[k] if k < len(main) else "", sup[k] if k < len(sup) else "") for k in range(max(len(main), len(sup)))], [6, 70, 70])
     for key, label in (("exam_uts", "O. UTS"), ("exam_uas", "P. UAS")):
         qs = (rps.get(key) or {}).get("questions", [])

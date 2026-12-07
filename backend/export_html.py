@@ -148,11 +148,6 @@ def build_html(rps: dict, logo_bytes: bytes | None = None, logo_type: str = "ima
     le = rps.get("learning_experience") or {}
     H.append(f'<table>{colgroup([2835, 7597])}<tr>{th("Komponen")}{th("Uraian")}</tr>' + "".join(f"<tr><td>{lab}</td><td>{e(le.get(k))}</td></tr>" for k, lab in LEARNING_KEYS) + "</table>")
 
-    H.append("<h2>L. DAFTAR REFERENSI</h2>")
-    main, sup = refs.get("main", []), refs.get("supporting", [])
-    H.append(f'<table class="s65">{colgroup([567, 4932, 4932])}<tr>{th("No.")}{th("Referensi Utama / Wajib")}{th("Referensi Pendukung")}</tr>'
-             + "".join(f'<tr><td class="c">{k + 1}</td><td>{e(main[k] if k < len(main) else "")}</td><td>{e(sup[k] if k < len(sup) else "")}</td></tr>' for k in range(max(len(main), len(sup), 1))) + "</table>")
-
     H.append("<h2>M. KETENTUAN PERKULIAHAN</h2>")
     H.append(f'<table>{colgroup([10431])}<tr>{th("Ketentuan", "style=text-align:left")}</tr><tr><td>{numbered(rps.get("course_rules", []))}</td></tr></table>')
 
