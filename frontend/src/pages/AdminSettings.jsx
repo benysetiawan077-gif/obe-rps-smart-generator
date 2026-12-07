@@ -36,28 +36,29 @@ const Users = () => {
   );
 };
 
-const STATUS_TEXT = { daily: "kuota harian habis", rate: "batas per menit", busy: "server sibuk", timeout: "tidak merespons", auth: "API key tidak valid", notfound: "model tidak ditemukan", paid: "kredit/berbayar", other: "gagal" };
+const STATUS_TEXT = { noconfig: "Base URL/Model ID belum diisi", daily: "kuota harian habis", rate: "batas per menit", busy: "server sibuk", timeout: "tidak merespons", auth: "API key tidak valid", notfound: "model tidak ditemukan", paid: "kredit/berbayar", other: "gagal" };
 
 const ProviderCard = ({ s, setS, keys, setKeys, onSave, onTest, testing }) => {
   const setP = (id, patch) => setS({ ...s, providers: s.providers.map((p) => (p.id === id ? { ...p, ...patch } : p)) });
   const st = Object.fromEntries((s.provider_status || []).map((x) => [x.id, x]));
   return (
-    <Card title="Penyedia AI & Fallback Otomatis" desc="Urutan: prioritas terkecil dicoba lebih dulu. Jika terkena limit (429), kuota habis, atau gangguan, sistem pindah ke provider berikutnya, lalu kembali ke provider utama setelah jeda. Hanya model free tier yang dipakai (OpenRouter wajib berakhiran :free atau openrouter/free).">
+    <Card title="Penyedia AI & Fallback Otomatis" desc="Urutan: prioritas terkecil dicoba lebih dulu. Jika terkena limit (429), kuota habis, atau gangguan, sistem pindah ke provider berikutnya, lalu kembali ke provider utama setelah jeda. Groq & OpenRouter hanya memakai model free tier (OpenRouter wajib :free); Nawaku memakai saldo berbayar Anda.">
       <div className="space-y-3">
         {s.providers.map((p) => {
           const x = st[p.id] || {};
-          const badge = !x.has_key ? ["bg-gray-100 text-gray-700", "API key belum diisi"] : x.cooling_down ? ["bg-amber-50 text-amber-800", `Jeda: ${STATUS_TEXT[x.last_error] || x.last_error}`] : x.state === "ok" ? ["bg-green-50 text-green-800", `Normal · ${x.model}`] : x.state === "error" ? ["bg-red-50 text-red-800", `Terakhir gagal: ${STATUS_TEXT[x.last_error] || x.last_error}`] : ["bg-blue-50 text-blue-800", "Siap"];
+          const badge = x.configured === false ? ["bg-gray-100 text-gray-700", STATUS_TEXT.noconfig] : !x.has_key ? ["bg-gray-100 text-gray-700", "API key belum diisi"] : x.cooling_down ? ["bg-amber-50 text-amber-800", `Jeda: ${STATUS_TEXT[x.last_error] || x.last_error}`] : x.state === "ok" ? ["bg-green-50 text-green-800", `Normal · ${x.model}`] : x.state === "error" ? ["bg-red-50 text-red-800", `Terakhir gagal: ${STATUS_TEXT[x.last_error] || x.last_error}`] : ["bg-blue-50 text-blue-800", "Siap"];
           return (
             <div key={p.id} className="rounded-lg border p-4 grid gap-3 md:grid-cols-[180px_90px_1fr_1fr_auto] items-end" data-testid={`provider-row-${p.id}`}>
               <div className="space-y-2">
-                <p className="font-semibold text-sm">{p.id === "gemini" ? "Google Gemini" : p.id === "groq" ? "Groq" : "OpenRouter"}{p.id === "gemini" ? " (utama)" : ""}</p>
+                <p className="font-semibold text-sm">{{ gemini: "Google Gemini", nawaku: "Nawaku", groq: "Groq", openrouter: "OpenRouter" }[p.id]}{p.id === "gemini" ? " (utama)" : p.id === "nawaku" ? " (berbayar)" : ""}</p>
                 <div className="flex items-center gap-2"><Switch checked={p.enabled} onCheckedChange={(v) => setP(p.id, { enabled: v })} data-testid={`provider-enabled-${p.id}`} /><span className="text-xs">{p.enabled ? "Aktif" : "Nonaktif"}</span></div>
                 <span className={`inline-block text-[11px] px-2 py-0.5 rounded ${badge[0]}`} data-testid={`provider-status-${p.id}`}>{badge[1]}</span>
               </div>
               <Field label="Prioritas" type="number" value={p.priority} onChange={(v) => setP(p.id, { priority: v })} testid={`provider-priority-${p.id}`} />
               {p.id === "gemini" ? <p className="text-xs text-[#6B7280] md:col-span-2">Model & API Key Gemini diatur pada kartu "Integrasi Google Gemini" di atas.</p> : (
                 <>
-                  <Field label="Model (free tier)" value={p.model} onChange={(v) => setP(p.id, { model: v })} testid={`provider-model-${p.id}`} />
+                  {p.id === "nawaku" && <div className="md:col-span-3"><Field label="Base URL (dari dashboard Nawaku)" value={p.base_url} onChange={(v) => setP(p.id, { base_url: v })} placeholder={p.has_env_base_url ? "Memakai Base URL dari environment server" : "https://…/v1"} testid="provider-baseurl-nawaku" hint="Tanpa /chat/completions. Saldo Nawaku terpakai setiap kali dipakai sebagai cadangan." /></div>}
+                  <Field label={p.id === "nawaku" ? "Model ID" : "Model (free tier)"} value={p.model} onChange={(v) => setP(p.id, { model: v })} testid={`provider-model-${p.id}`} />
                   <div className="space-y-1.5"><Label className="text-xs font-semibold">API Key</Label>
                     <Input type="password" value={keys[p.id] || ""} onChange={(e) => setKeys({ ...keys, [p.id]: e.target.value })} placeholder={p.api_key_masked ? `Tersimpan: ${p.api_key_masked}` : p.has_env_key ? "Memakai kunci dari environment server" : "Masukkan API Key"} className="bg-white" data-testid={`provider-key-${p.id}`} /></div>
                 </>
@@ -97,7 +98,7 @@ export default function AdminSettings() {
       const body = { gemini_model: s.gemini_model, fallback_model: s.fallback_model || "", available_models: s.available_models, temperature: Number(s.temperature), daily_quota_per_user: Number(s.daily_quota_per_user),
         max_retries: Number(s.max_retries), sks: Object.fromEntries(Object.entries(s.sks).map(([k, v]) => [k, Number(v)])), regulations: s.regulations, ...extra };
       if (key.trim()) body.gemini_api_key = key.trim();
-      body.providers = Object.fromEntries(s.providers.map((p) => [p.id, { enabled: p.enabled, priority: Number(p.priority) || 9, model: p.model, api_key: pkeys[p.id] || "" }]));
+      body.providers = Object.fromEntries(s.providers.map((p) => [p.id, { enabled: p.enabled, priority: Number(p.priority) || 9, model: p.model, api_key: pkeys[p.id] || "", ...(p.id === "nawaku" ? { base_url: p.base_url || "" } : {}) }]));
       const { data } = await api.put("/admin/settings", body);
       setS(data); setKey(""); setPkeys({}); toast.success("Pengaturan tersimpan"); me.reload();
     } catch (e) { toast.error(errMsg(e)); }

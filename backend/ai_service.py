@@ -295,13 +295,15 @@ async def _gemini(prompt: str, settings: dict, session: str, key: str) -> tuple[
 
 
 # ---------- AI Provider Manager: Gemini (utama) -> Groq -> OpenRouter ----------
-PROVIDER_NAMES = {"gemini": "Google Gemini", "groq": "Groq", "openrouter": "OpenRouter"}
-COMPAT = {"groq": ("https://api.groq.com/openai/v1/chat/completions", "GROQ_API_KEY"),
+PROVIDER_NAMES = {"gemini": "Google Gemini", "nawaku": "Nawaku", "groq": "Groq", "openrouter": "OpenRouter"}
+COMPAT = {"nawaku": ("", "NAWAKU_API_KEY"),
+          "groq": ("https://api.groq.com/openai/v1/chat/completions", "GROQ_API_KEY"),
           "openrouter": ("https://openrouter.ai/api/v1/chat/completions", "OPENROUTER_API_KEY")}
 DEFAULT_PROVIDERS = {
     "gemini": {"enabled": True, "priority": 1},
-    "groq": {"enabled": True, "priority": 2, "model": "openai/gpt-oss-120b", "api_key": ""},
-    "openrouter": {"enabled": True, "priority": 3, "model": "openrouter/free", "api_key": ""},
+    "nawaku": {"enabled": True, "priority": 2, "model": "", "api_key": "", "base_url": ""},
+    "groq": {"enabled": True, "priority": 3, "model": "openai/gpt-oss-120b", "api_key": ""},
+    "openrouter": {"enabled": True, "priority": 4, "model": "openrouter/free", "api_key": ""},
 }
 _STATUS: dict = {}
 COOLDOWN = {"rate": 60, "busy": 60, "timeout": 60, "other": 30}
@@ -312,7 +314,9 @@ def provider_config(settings: dict) -> list:
     out = []
     for pid, base in DEFAULT_PROVIDERS.items():
         cfg = {"id": pid, **base, **(saved.get(pid) or {})}
-        if pid != "gemini" and not (cfg.get("model") or "").strip():
+        if "nawaku" not in saved and pid in ("groq", "openrouter") and pid in saved:
+            cfg["priority"] = int(cfg.get("priority") or 8) + 1
+        if pid not in ("gemini", "nawaku") and not (cfg.get("model") or "").strip():
             cfg["model"] = base["model"]
         out.append(cfg)
     return sorted(out, key=lambda p: int(p.get("priority") or 9))
@@ -358,7 +362,8 @@ def provider_status(settings: dict) -> list:
     for p in provider_config(settings):
         st = dict(_STATUS.get(p["id"], {}))
         st["cooling_down"] = st.get("cooldown_until", 0) > now
-        out.append({"id": p["id"], "name": PROVIDER_NAMES[p["id"]], "has_key": bool(provider_key(p["id"], p, settings)), **st})
+        configured = p["id"] != "nawaku" or bool((p.get("model") or "").strip() and compat_url("nawaku", p))
+        out.append({"id": p["id"], "name": PROVIDER_NAMES[p["id"]], "has_key": bool(provider_key(p["id"], p, settings)), "configured": configured, **st})
     return out
 
 
@@ -377,8 +382,15 @@ def _http_kind(code: int, text: str) -> str:
     return "other"
 
 
-async def _compat(pid: str, key: str, model: str, prompt: str, settings: dict) -> str:
-    url = COMPAT[pid][0]
+def compat_url(pid: str, cfg: dict) -> str:
+    if COMPAT[pid][0]:
+        return COMPAT[pid][0]
+    base = (cfg.get("base_url") or os.environ.get("NAWAKU_BASE_URL") or "").strip().rstrip("/")
+    return f"{base}/chat/completions" if base else ""
+
+
+async def _compat(pid: str, key: str, model: str, prompt: str, settings: dict, url: str = "") -> str:
+    url = url or COMPAT[pid][0]
     headers = {"Authorization": f"Bearer {key}", "Content-Type": "application/json"}
     if pid == "openrouter":
         headers.update({"HTTP-Referer": os.environ.get("APP_PUBLIC_URL", "https://emergent.sh"), "X-Title": "OBE-RPS Smart Generator"})
@@ -409,7 +421,7 @@ async def _compat(pid: str, key: str, model: str, prompt: str, settings: dict) -
 
 KIND_TEXT = {"daily": "kuota harian habis", "rate": "batas per menit", "busy": "server sibuk", "timeout": "tidak merespons",
              "auth": "API key tidak valid", "notfound": "model tidak ditemukan", "paid": "model berbayar/kredit habis",
-             "nokey": "API key belum diisi", "disabled": "nonaktif", "cooldown": "jeda sementara", "notfree": "model bukan free tier", "other": "gagal"}
+             "nokey": "API key belum diisi", "disabled": "nonaktif", "cooldown": "jeda sementara", "notfree": "model bukan free tier", "noconfig": "Base URL/Model ID belum diisi", "other": "gagal"}
 
 
 async def call_ai(prompt: str, settings: dict, session: str, only: str | None = None) -> tuple[str, str]:
@@ -433,11 +445,14 @@ async def call_ai(prompt: str, settings: dict, session: str, only: str | None = 
         if pid != "gemini" and not is_free_model(pid, model):
             tried[pid] = "notfree"
             continue
+        if pid == "nawaku" and not (model and compat_url(pid, p)):
+            tried[pid] = "noconfig"
+            continue
         try:
             if pid == "gemini":
                 text, model = await _gemini(prompt, settings, session, key)
             else:
-                text = await _compat(pid, key, model, prompt, settings)
+                text = await _compat(pid, key, model, prompt, settings, compat_url(pid, p))
             _mark(pid, True, model=model)
             if tried:
                 log.warning("AI fallback used: %s (%s); skipped %s", pid, model, tried)

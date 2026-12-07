@@ -51,6 +51,11 @@ Aplikasi web untuk dosen Indonesia menyusun, mengembangkan, mengelola, dan menge
 - Pendaftar hanya melihat halaman Pendaftaran; halaman /verifikasi (admin & super admin); Pengaturan Sistem khusus super admin
 - RPS baru mengambil nama/logo/alamat institusi + fakultas/prodi dari profil (snapshot; dokumen lama tidak berubah); alamat tampil di kop Word/PDF
 
+## Iterasi 7 (2026-12-07) — Nawaku
+- Provider `nawaku` (OpenAI-compatible, berbayar) urutan 2: Gemini → Nawaku → Groq → OpenRouter
+- Env: NAWAKU_API_KEY, NAWAKU_BASE_URL (bisa ditimpa di admin); Model ID dipilih admin (default diset: openai/gpt-5-mini)
+- Status "Base URL/Model ID belum diisi" bila belum lengkap; tombol Uji per provider
+
 ## Backlog
 - P1 (admin): nonaktifkan akun, kuota per dosen, pemakaian AI per dosen, log aktivitas, batasi domain email
 - P1: Penanda "(perlu verifikasi)" otomatis pada referensi AI; template alternatif; impor CPL dari Excel
