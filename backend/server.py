@@ -16,7 +16,7 @@ from core import (IN_ENV, RANK, ROLES, client, current_member, db, effective_rol
                   require_role, resolve_gemini_key)
 from clerk_auth import clerk_router
 from rps_schema import SECTIONS, default_rps, section_progress, time_allocation
-from ai_service import AIError, COMPAT, call_ai, provider_config, provider_status, run_job
+from ai_service import AIError, COMPAT, DEFAULT_PROVIDERS, active_provider, call_ai, provider_config, provider_status, run_job
 from export_docx import build_docx
 from export_html import build_html, build_pdf
 from export_xlsx import build_xlsx
@@ -81,7 +81,7 @@ async def me(member: dict = Depends(current_member)):
     profile = await db.profiles.find_one({"user_id": member["user_id"]}, {"_id": 0}) or {}
     settings = await get_settings()
     return {"user_id": member["user_id"], "role": member["role"], "email": member.get("email"), "name": member.get("name"),
-            "profile": profile, "ai_ready": bool(resolve_gemini_key(settings)), "model": settings.get("gemini_model"),
+            "profile": profile, "ai_ready": bool(active_provider(settings)), "model": active_provider(settings),
             "sks": settings.get("sks")}
 
 
@@ -468,7 +468,6 @@ class SettingsIn(BaseModel):
 
 @api.put("/admin/settings")
 async def admin_put_settings(body: SettingsIn, admin: dict = Depends(require_role("admin"))):
-    await get_settings()
     current = await get_settings()
     upd = {k: v for k, v in body.model_dump().items() if v is not None and k not in ("gemini_api_key", "clear_api_key", "providers")}
     if body.providers:
@@ -476,7 +475,7 @@ async def admin_put_settings(body: SettingsIn, admin: dict = Depends(require_rol
         for pid, cfg in body.providers.items():
             if pid not in ("gemini", "groq", "openrouter"):
                 continue
-            old = dict(saved.get(pid) or {})
+            old = {**DEFAULT_PROVIDERS.get(pid, {}), **(saved.get(pid) or {})}
             new = {"enabled": bool(cfg.get("enabled", old.get("enabled", True))), "priority": int(cfg.get("priority") or old.get("priority") or 9)}
             if pid != "gemini":
                 new["model"] = str(cfg.get("model") or old.get("model") or "").strip()

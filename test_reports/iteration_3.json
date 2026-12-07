@@ -1,0 +1,40 @@
+{
+  "summary": "Targeted test of AI Provider Manager (Gemini->Groq->OpenRouter), JSON consistency, RPS create/save, L removal, admin provider UI. 6 AI calls used. Groq + OpenRouter connections OK; Gemini test-ai returned ok=false because BOTH gemini-3-flash-preview and gemini-3.5-flash are now over FREE daily quota (genuine 429 'exceeded your current quota' at 16:56 UTC - environmental, not code). Fallback: description job -> 'Groq · openai/gpt-oss-120b' done; provider_status gemini last_error='daily', cooling_down=true. Assessment job via Groq -> 6 rows with component/technique/indicator/weight, total 100. Groq disabled -> description job -> 'OpenRouter · openrouter/free' done (~80s). RPS create+PUT persists, progress.total=15. DOCX 21 tables, no 'L. DAFTAR REFERENSI'; preview has 'F. REFERENSI' and no L. UI /admin shows provider card with 3 rows, badges, switches, priority/model/key inputs, test buttons; provider-test-groq click -> badge 'Normal · openai/gpt-oss-120b'. Editor nav has 15 items, no section-nav-item-L. Found 1 backend bug: a partial providers PUT wipes the model field.",
+  "backend_issues": {
+    "critical": [
+      {"endpoint": "PUT /api/admin/settings (providers)", "issue": "If the DB has never stored a provider and the PUT body leaves out 'model', the model is saved as ''. Cause: in admin_put_settings, old = saved.get(pid) does not merge DEFAULT_PROVIDERS, so `cfg.get('model') or old.get('model')` gives ''. Reproduced: PUT {providers:{groq:{enabled:false,priority:2}}} made groq.model ''. A restore body without models also made openrouter.model ''. An empty model then fails every call to that provider. The admin UI likely sends the full config, but any API client or partial payload breaks fallback silently. Fix: old = {**DEFAULT_PROVIDERS.get(pid, {}), **(saved.get(pid) or {})}. The same fallback should apply in provider_config/call_ai when model is ''.", "priority": "HIGH"}
+    ],
+    "minor": [
+      {"endpoint": "POST /api/admin/test-ai?provider=gemini", "issue": "Returns ok=false: both Gemini models are over the free daily quota. This is not a code bug, but a failed manual test puts Gemini in cooldown until UTC midnight for ALL users. Each admin 'Uji' click on Gemini costs a call and resets the cooldown."},
+      {"endpoint": "PUT /api/admin/settings", "issue": "get_settings() is called twice in a row (the first call is redundant)."}
+    ]
+  },
+  "frontend_issues": {
+    "ui_bugs": [],
+    "integration_issues": [
+      {"flow": "Admin provider test (Uji Groq)", "issue": "No success toast was seen within 12s after clicking provider-test-groq. The only feedback is the badge update. Possibly by design, but adding a success toast would help.", "affected_selectors": ["[data-testid='provider-test-groq']"]}
+    ],
+    "design_issues": [
+      {"screen": "Sidebar footer / Admin", "issues": ["Sidebar shows 'Gemini AI aktif · Model: gemini-3-flash-preview' even when Gemini is in daily-quota cooldown and requests go to Groq. This misleads users.", "The 'Uji Koneksi' button on the Gemini card and the 'Uji' button on the Gemini provider row are duplicates."]}
+    ]
+  },
+  "test_report_links": ["/app/backend/tests/test_provider_fallback.py", "/app/test_reports/pytest/pytest_provider.xml"],
+  "action_items": [
+    "Fix admin_put_settings provider merge so a missing 'model' falls back to the existing/default model (merge DEFAULT_PROVIDERS into old). Optionally guard call_ai against an empty model.",
+    "Sidebar AI status should reflect the active provider / Gemini cooldown, not always 'Gemini AI aktif'.",
+    "Optional: show a toast on a successful provider test."
+  ],
+  "critical_code_review_comments": [
+    "admin_put_settings: provider merge ignores DEFAULT_PROVIDERS (bug above).",
+    "_STATUS/_EXHAUSTED cooldowns are in-memory per process. Multiple workers or a restart lose the state. Acceptable for MVP.",
+    "admin_test_ai with only=gemini marks Gemini 'daily' for the whole app when it fails. Consider not changing the global cooldown from manual tests, or document this.",
+    "_http_kind daily detection for Groq/OpenRouter depends on 'per day'/'daily' text. Groq 429s may say 'tokens per day (TPD)', which is covered."
+  ],
+  "updated_files": ["/app/backend/tests/test_provider_fallback.py"],
+  "success_rate": {"backend": "90% (Gemini connection failed due to real free-tier daily quota on both models; 1 provider-settings merge bug)", "frontend": "100%"},
+  "seed_data_creation": "Created 3 TEST_ RPS (TEST_Basis Data, TEST_Jaringan, TEST_UI). All deleted by id.",
+  "test_credentials": "From /app/memory/test_credentials.md. WARNING: while my jobs were polling, some other concurrent actor demoted admin+clerk_test@example.com to role 'dosen' (backend log: PATCH /api/users/user_3N3vaQ4QvQ2pkrk8tcocgctCOZa/role 200 at ~16:58 UTC; it was not part of my test). I set it back to 'admin' directly in db.users, the documented setup method. Check which agent or test does this.",
+  "retest_needed": false,
+  "should_main_agent_self_test": true,
+  "context_for_next_testing_agent": "Settings restored and verified: gemini_model=gemini-3-flash-preview, fallback_model=gemini-3.5-flash, providers gemini/groq/openrouter enabled, priorities 1/2/3, models openai/gpt-oss-120b and openrouter/free. Backend was restarted to clear the cooldown, but Gemini was re-marked 'kuota harian habis' afterwards (both Gemini models are genuinely exhausted today), so AI traffic goes to Groq until UTC midnight. Run test_provider_fallback.py with -n 0. Its RESTORE body now includes models explicitly."
+}

@@ -32,6 +32,12 @@ Aplikasi web untuk dosen Indonesia menyusun, mengembangkan, mengelola, dan menge
 - Penyebab: model utama gemini-3-flash-preview kena batas harian free tier (20/hari) + 503 "high demand" dari Google
 - Perbaikan: rantai model otomatis [model utama, cadangan, daftar model], model yang kuota hariannya habis dilewati sampai hari berganti (UTC), pesan galat spesifik, model yang dipakai dicatat di job; kuota/retry admin dibatasi minimal
 
+## Iterasi 4 (2026-12-07)
+- Bagian L (Daftar Referensi) dihapus dari editor, DOCX, PDF/pratinjau; referensi cukup di F (huruf M–P tetap)
+- AI Provider Manager (`ai_service.call_ai`): Gemini (utama) → Groq (openai/gpt-oss-120b) → OpenRouter (openrouter/free); berurutan, cooldown per provider (60 dtk / sampai tengah malam UTC untuk kuota harian), kembali ke Gemini setelah pulih; hanya model free (OpenRouter wajib :free)
+- Admin: kartu "Penyedia AI & Fallback Otomatis" (aktif/nonaktif, prioritas, model, API key, uji per provider, status)
+- Kunci: GROQ_API_KEY, OPENROUTER_API_KEY di env (opsional ditimpa dari admin)
+
 ## Backlog
 - P1 (admin): nonaktifkan akun, kuota per dosen, pemakaian AI per dosen, log aktivitas, batasi domain email
 - P1: Penanda "(perlu verifikasi)" otomatis pada referensi AI; template alternatif; impor CPL dari Excel

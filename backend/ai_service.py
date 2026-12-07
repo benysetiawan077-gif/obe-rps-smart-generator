@@ -309,7 +309,12 @@ COOLDOWN = {"rate": 60, "busy": 60, "timeout": 60, "other": 30}
 
 def provider_config(settings: dict) -> list:
     saved = settings.get("providers") or {}
-    out = [{"id": pid, **base, **(saved.get(pid) or {})} for pid, base in DEFAULT_PROVIDERS.items()]
+    out = []
+    for pid, base in DEFAULT_PROVIDERS.items():
+        cfg = {"id": pid, **base, **(saved.get(pid) or {})}
+        if pid != "gemini" and not (cfg.get("model") or "").strip():
+            cfg["model"] = base["model"]
+        out.append(cfg)
     return sorted(out, key=lambda p: int(p.get("priority") or 9))
 
 
@@ -325,7 +330,16 @@ def is_free_model(pid: str, model: str) -> bool:
     return True
 
 
-def _mark(pid: str, ok: bool, kind: str = "", model: str = ""):
+def active_provider(settings: dict) -> str:
+    now = datetime.now(timezone.utc).timestamp()
+    for p in provider_config(settings):
+        if p.get("enabled", True) and provider_key(p["id"], p, settings) and _STATUS.get(p["id"], {}).get("cooldown_until", 0) <= now:
+            model = settings.get("gemini_model") if p["id"] == "gemini" else p.get("model")
+            return f"{PROVIDER_NAMES[p['id']]} · {model}"
+    return ""
+
+
+def _mark(pid: str, ok: bool, kind: str = "", model: str = "", manual: bool = False):
     now = datetime.now(timezone.utc)
     st = _STATUS.setdefault(pid, {})
     if ok:
@@ -335,7 +349,7 @@ def _mark(pid: str, ok: bool, kind: str = "", model: str = ""):
         until = datetime(now.year, now.month, now.day, tzinfo=timezone.utc).timestamp() + 86400
     else:
         until = now.timestamp() + COOLDOWN.get(kind, 0) if kind in COOLDOWN else 0
-    st.update({"state": "error", "last_error": kind, "last_error_at": now.isoformat(), "cooldown_until": until})
+    st.update({"state": "error", "last_error": kind, "last_error_at": now.isoformat(), "cooldown_until": st.get("cooldown_until", 0) if manual else until})
 
 
 def provider_status(settings: dict) -> list:
@@ -429,7 +443,7 @@ async def call_ai(prompt: str, settings: dict, session: str, only: str | None = 
                 log.warning("AI fallback used: %s (%s); skipped %s", pid, model, tried)
             return text, f"{PROVIDER_NAMES[pid]} · {model}"
         except _ModelFailed as exc:
-            _mark(pid, False, exc.kind)
+            _mark(pid, False, exc.kind, manual=bool(only))
             tried[pid] = exc.kind
     detail = "; ".join(f"{PROVIDER_NAMES[k]}: {KIND_TEXT.get(v, v)}" for k, v in tried.items()) or "tidak ada provider aktif"
     if set(tried.values()) <= {"daily", "rate", "cooldown", "paid", "nokey", "busy", "timeout"} and tried:
