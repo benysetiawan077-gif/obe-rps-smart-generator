@@ -72,9 +72,10 @@ def build_html(rps: dict, logo_bytes: bytes | None = None, logo_type: str = "ima
     level = LEVELS.get(i.get("level"), i.get("level", ""))
     logo = (f'<img src="data:{logo_type};base64,{base64.b64encode(logo_bytes).decode()}"/>' if logo_bytes else "LOGO<br/><br/>[LOGO PT]")
     prodi = ("PROGRAM STUDI " + e(i["study_program"]).upper() + (f" ({e(level)})" if level else "")) if i.get("study_program") else "[PROGRAM STUDI]"
+    addr = f'<br/><span style="font-size:8pt;font-weight:normal">{e(i["institution_address"])}</span>' if i.get("institution_address") else ""
     H = []
     H.append(f'<table>{colgroup([1304, 7427, 1701])}<tr><td rowspan="2" class="logo">{logo}</td>'
-             f'<td colspan="2" class="kop">{e((i.get("institution") or "[NAMA PERGURUAN TINGGI]").upper())}<br/>{e((i.get("faculty") or "[FAKULTAS / PROGRAM PASCASARJANA]").upper())}<br/>{prodi}</td></tr>'
+             f'<td colspan="2" class="kop">{e((i.get("institution") or "[NAMA PERGURUAN TINGGI]").upper())}<br/>{e((i.get("faculty") or "[FAKULTAS / PROGRAM PASCASARJANA]").upper())}<br/>{prodi}{addr}</td></tr>'
              f'<tr><td class="title">RENCANA PEMBELAJARAN SEMESTER (RPS)</td><td class="c b" style="font-size:7pt">KODE DOKUMEN<br/>{ph(i.get("document_code"), "[................]")}</td></tr></table>')
 
     H.append("<h2>A. IDENTITAS MATA KULIAH</h2>")

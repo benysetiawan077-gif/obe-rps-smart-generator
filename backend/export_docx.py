@@ -202,7 +202,7 @@ def build_docx(rps: dict, logo_bytes: bytes | None = None) -> bytes:
         (i.get("institution") or "[NAMA PERGURUAN TINGGI]").upper(),
         (i.get("faculty") or "[FAKULTAS / PROGRAM PASCASARJANA]").upper(),
         ("PROGRAM STUDI " + i["study_program"].upper() + (f" ({level})" if level else "")) if i.get("study_program") else "[PROGRAM STUDI]",
-    ]))
+    ] + ([i["institution_address"]] if i.get("institution_address") else [])))
     set_cell(T[0].rows[1].cells[2], f"KODE DOKUMEN\n{i.get('document_code') or '[................]'}")
 
     # A

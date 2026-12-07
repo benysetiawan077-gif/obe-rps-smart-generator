@@ -39,7 +39,7 @@ export default function Dashboard() {
 
       {me && !me.ai_ready && (
         <div className="rounded-xl border border-amber-200 bg-amber-50 p-4 text-sm text-amber-900" data-testid="ai-not-ready-alert">
-          Asisten AI belum tersedia. {me.role === "admin" ? <Link to="/admin" className="underline font-semibold">Periksa Pengaturan Sistem</Link> : "Silakan coba lagi beberapa saat lagi atau hubungi administrator."} Penyusunan manual tetap dapat dilakukan.
+          Asisten AI belum tersedia. {me.role === "super_admin" ? <Link to="/admin" className="underline font-semibold">Periksa Pengaturan Sistem</Link> : "Silakan coba lagi beberapa saat lagi atau hubungi administrator."} Penyusunan manual tetap dapat dilakukan.
         </div>
       )}
 

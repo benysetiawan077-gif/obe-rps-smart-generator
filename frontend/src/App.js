@@ -14,6 +14,7 @@ import AiTools from "@/pages/AiTools";
 import Profile from "@/pages/Profile";
 import AdminSettings from "@/pages/AdminSettings";
 import Privacy from "@/pages/Privacy";
+import Verification from "@/pages/Verification";
 
 const AuthPage = ({ children }) => (
   <div className="min-h-screen grid lg:grid-cols-2 bg-white">
@@ -52,6 +53,7 @@ function App() {
             <Route path="/alat-ai" element={<Protected><AiTools /></Protected>} />
             <Route path="/profil" element={<Protected><Profile /></Protected>} />
             <Route path="/admin" element={<Protected><AdminSettings /></Protected>} />
+            <Route path="/verifikasi" element={<Protected><Verification /></Protected>} />
             <Route path="/privasi" element={<Privacy />} />
             <Route path="*" element={<Navigate to="/" replace />} />
           </Routes>

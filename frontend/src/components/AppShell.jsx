@@ -1,9 +1,10 @@
 import { useCallback, useEffect, useState } from "react";
 import { Link, NavLink, useLocation } from "react-router-dom";
 import { UserButton } from "@clerk/react";
-import { BookOpenCheck, Database, FilePlus2, FolderArchive, LayoutDashboard, Menu, Settings, Sparkles, UserRound } from "lucide-react";
+import { BadgeCheck, BookOpenCheck, Database, FilePlus2, FolderArchive, LayoutDashboard, Menu, Settings, Sparkles, UserRound } from "lucide-react";
 import { Sheet, SheetContent, SheetTrigger } from "@/components/ui/sheet";
-import { MeContext, useApi } from "@/lib/api";
+import { MeContext, ROLE_LABEL, isAdmin, useApi } from "@/lib/api";
+import Registration from "@/pages/Registration";
 
 const NAV = [
   { to: "/", label: "Dashboard", icon: LayoutDashboard, id: "dashboard" },
@@ -16,7 +17,8 @@ const NAV = [
 
 const NavItems = ({ me, onClick }) => (
   <nav className="flex flex-col gap-1">
-    {[...NAV, ...(me?.role === "admin" ? [{ to: "/admin", label: "Pengaturan Sistem", icon: Settings, id: "admin" }] : [])].map((n) => (
+    {[...(me?.role === "pendaftar" ? [] : NAV), ...(isAdmin(me) ? [{ to: "/verifikasi", label: "Verifikasi & Institusi", icon: BadgeCheck, id: "verification" }] : []),
+      ...(me?.role === "super_admin" ? [{ to: "/admin", label: "Pengaturan Sistem", icon: Settings, id: "admin" }] : [])].map((n) => (
       <NavLink key={n.to} to={n.to} end={n.to === "/" || n.to === "/rps"} onClick={onClick} data-testid={`nav-${n.id}`}
         className={({ isActive }) => `flex items-center gap-3 px-3 py-2.5 rounded-lg text-sm font-medium transition-colors ${isActive ? "bg-[#7F0020] text-white shadow-sm" : "text-[#374151] hover:bg-[#FFF1F2] hover:text-[#7F0020]"}`}>
         <n.icon className="w-4 h-4" />{n.label}
@@ -31,7 +33,7 @@ const AiStatus = ({ me }) => (
       <span className={`w-2 h-2 rounded-full ${me?.ai_ready ? "bg-green-600" : "bg-amber-500"}`} />
       {me?.ai_ready ? "Asisten AI aktif" : "Asisten AI belum tersedia"}
     </div>
-    <div className="text-[#6B7280] mt-1 truncate">{me?.role === "admin" ? (me?.ai_ready ? me.model : "Periksa Pengaturan Sistem") : (me?.ai_ready ? "Generator Cerdas siap digunakan" : "Coba lagi beberapa saat lagi")}</div>
+    <div className="text-[#6B7280] mt-1 truncate">{isAdmin(me) ? (me?.ai_ready ? me.model : "Periksa Pengaturan Sistem") : (me?.ai_ready ? "Generator Cerdas siap digunakan" : "Coba lagi beberapa saat lagi")}</div>
   </div>
 );
 
@@ -66,7 +68,7 @@ export default function AppShell({ children }) {
               </Link>
             </div>
             <div className="flex items-center gap-3">
-              <span className="hidden sm:inline text-xs text-white/80" data-testid="header-user-role">{me?.role === "admin" ? "Administrator" : "Dosen"}</span>
+              <span className="hidden sm:inline text-xs text-white/80" data-testid="header-user-role">{ROLE_LABEL[me?.role] || ""}</span>
               <UserButton />
             </div>
           </div>
@@ -78,7 +80,7 @@ export default function AppShell({ children }) {
               <div className="mt-auto"><AiStatus me={me} /></div>
             </aside>
           )}
-          <main className="flex-1 min-w-0">{children}</main>
+          <main className="flex-1 min-w-0">{!me ? null : me.role === "pendaftar" ? <Registration /> : children}</main>
         </div>
       </div>
     </MeContext.Provider>

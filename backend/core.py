@@ -20,8 +20,9 @@ except ModuleNotFoundError:
 client = AsyncIOMotorClient(os.environ["MONGO_URL"])
 db = client[os.environ["DB_NAME"]]
 
-ROLES = ["admin", "dosen"]
-DEFAULT_ROLE = "dosen"
+ROLES = ["super_admin", "admin", "dosen", "pendaftar"]
+DEFAULT_ROLE = "pendaftar"
+ADMIN_ROLES = ("super_admin", "admin")
 RETIRED_ROLES = {"member": "dosen"}
 RANK = {r: len(ROLES) - i for i, r in enumerate(ROLES)}
 ENV = "live" if os.environ.get("CLERK_PUBLISHABLE_KEY", "").startswith("pk_live_") else "preview"
@@ -58,12 +59,12 @@ def _admin_and_profile(user_id: str) -> tuple[bool, dict]:
     return is_admin, {"email": email, "name": name}
 
 
-async def current_member(user: dict = Depends(require_user)) -> dict:
+async def any_member(user: dict = Depends(require_user)) -> dict:
     uid = user["user_id"]
     member = await db.users.find_one({"user_id": uid}, {"_id": 0})
     if member is None or not member.get("role"):
         is_admin, info = _admin_and_profile(uid)
-        role = "admin" if is_admin else DEFAULT_ROLE
+        role = "super_admin" if is_admin else DEFAULT_ROLE
         await db.users.update_one({"user_id": uid, "role": {"$in": [None, ""]}}, {"$set": {"role": role}})
         member = await db.users.find_one_and_update(
             {"user_id": uid},
@@ -74,9 +75,17 @@ async def current_member(user: dict = Depends(require_user)) -> dict:
     return {**member, "env": ENV, "role": effective_role(member["role"])}
 
 
+async def current_member(member: dict = Depends(any_member)) -> dict:
+    if member["role"] == "pendaftar":
+        raise HTTPException(status_code=403, detail="Akun Anda menunggu verifikasi administrator")
+    return member
+
+
 def require_role(*roles: str):
-    async def check(member: dict = Depends(current_member)) -> dict:
-        if member["role"] not in roles:
+    allowed = set(roles) | ({"super_admin"} if "admin" in roles else set())
+
+    async def check(member: dict = Depends(any_member)) -> dict:
+        if member["role"] not in allowed:
             raise HTTPException(status_code=403, detail="Akses tidak diizinkan")
         return member
     return check

@@ -8,7 +8,7 @@ import { Label } from "@/components/ui/label";
 import { Switch } from "@/components/ui/switch";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Field } from "@/components/editor/fields";
-import { errMsg, useApi, useMe } from "@/lib/api";
+import { ROLE_LABEL, errMsg, useApi, useMe } from "@/lib/api";
 
 const Card = ({ title, children, desc }) => (
   <div className="bg-white rounded-xl border p-5 sm:p-6 space-y-4">
@@ -24,12 +24,12 @@ const Users = () => {
   useEffect(() => { load(); }, [load]);
   const change = async (u, role) => { try { await api.patch(`/users/${u.user_id}/role`, { role }); toast.success("Peran diperbarui"); load(); } catch (e) { toast.error(errMsg(e)); } };
   return (
-    <Card title="Pengguna" desc="Setiap dosen memiliki ruang kerja pribadi. Administrator hanya mengelola konfigurasi aplikasi.">
+    <Card title="Pengguna" desc="Hanya Super Administrator yang dapat mengubah peran. Pendaftar menjadi Dosen melalui halaman Verifikasi.">
       <div className="divide-y">{d.users.map((u) => (
         <div key={u.user_id} className="flex items-center justify-between py-2.5 gap-3" data-testid="admin-user-row">
           <div className="min-w-0"><p className="text-sm font-medium truncate">{u.name || u.email || u.user_id}</p><p className="text-xs text-[#6B7280] truncate">{u.email}</p></div>
           <Select value={u.role} onValueChange={(v) => change(u, v)}><SelectTrigger className="w-36 bg-white" data-testid="admin-role-select"><SelectValue /></SelectTrigger>
-            <SelectContent>{d.roles.map((r) => <SelectItem key={r} value={r}>{r === "admin" ? "Administrator" : "Dosen"}</SelectItem>)}</SelectContent></Select>
+            <SelectContent>{d.roles.map((r) => <SelectItem key={r} value={r}>{ROLE_LABEL[r] || r}</SelectItem>)}</SelectContent></Select>
         </div>
       ))}</div>
     </Card>
@@ -85,11 +85,11 @@ export default function AdminSettings() {
   const [customModel, setCustomModel] = useState("");
   const [pkeys, setPkeys] = useState({});
   useEffect(() => {
-    if (me?.role !== "admin") return;
+    if (me?.role !== "super_admin") return;
     api.get("/admin/settings").then((r) => setS(r.data));
     api.get("/admin/overview").then((r) => setOv(r.data));
   }, [api, me?.role]);
-  if (me?.role && me.role !== "admin") return <Navigate to="/" replace />;
+  if (me?.role && me.role !== "super_admin") return <Navigate to="/" replace />;
   if (!s) return <div className="h-[60vh] grid place-items-center"><Loader2 className="w-6 h-6 animate-spin text-[#7F0020]" /></div>;
 
   const save = async (extra = {}) => {

@@ -56,6 +56,9 @@ export const num = (v) => {
   return Number.isFinite(n) ? n : 0;
 };
 
+export const ROLE_LABEL = { super_admin: "Super Administrator", admin: "Administrator", dosen: "Dosen", pendaftar: "Pendaftar" };
+export const isAdmin = (me) => ["super_admin", "admin"].includes(me?.role);
+
 export const MeContext = createContext(null);
 export const useMe = () => useContext(MeContext);
 

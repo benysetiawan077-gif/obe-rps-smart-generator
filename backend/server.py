@@ -12,8 +12,9 @@ from pymongo import ASCENDING, DESCENDING, IndexModel
 from starlette.concurrency import run_in_threadpool
 from starlette.middleware.cors import CORSMiddleware
 
-from core import (IN_ENV, RANK, ROLES, client, current_member, db, effective_role, get_settings, new_id, now_iso,
-                  require_role, resolve_gemini_key)
+from core import (ADMIN_ROLES, IN_ENV, RANK, ROLES, any_member, client, current_member, db, effective_role, get_settings, new_id,
+                  now_iso, require_role, resolve_gemini_key)
+from registration import reg_router
 from clerk_auth import clerk_router
 from rps_schema import SECTIONS, default_rps, section_progress, time_allocation
 from ai_service import AIError, COMPAT, DEFAULT_PROVIDERS, active_provider, call_ai, provider_config, provider_status, run_job
@@ -33,6 +34,7 @@ INDEXES: dict[str, list[IndexModel]] = {
     "ai_generations": [IndexModel([("user_id", ASCENDING), ("created_at", DESCENDING)], name="user_created")],
     "master": [IndexModel([("user_id", ASCENDING), ("kind", ASCENDING)], name="user_kind")],
     "files": [IndexModel([("storage_path", ASCENDING)], name="path")],
+    "institutions": [IndexModel([("id", ASCENDING)], name="id", unique=True), IndexModel([("name_key", ASCENDING)], name="name_key")],
 }
 
 
@@ -77,11 +79,13 @@ async def root():
 
 
 @api.get("/me")
-async def me(member: dict = Depends(current_member)):
+async def me(member: dict = Depends(any_member)):
     profile = await db.profiles.find_one({"user_id": member["user_id"]}, {"_id": 0}) or {}
     settings = await get_settings()
+    is_admin = member["role"] in ADMIN_ROLES
     return {"user_id": member["user_id"], "role": member["role"], "email": member.get("email"), "name": member.get("name"),
-            "profile": profile, "ai_ready": bool(active_provider(settings)), "model": active_provider(settings) if member.get("role") == "admin" else "",
+            "registration_status": (member.get("registration") or {}).get("status", ""),
+            "profile": profile, "ai_ready": bool(active_provider(settings)), "model": active_provider(settings) if is_admin else "",
             "sks": settings.get("sks")}
 
 
@@ -101,6 +105,9 @@ class ProfileIn(BaseModel):
 @api.put("/profile")
 async def update_profile(body: ProfileIn, member: dict = Depends(current_member)):
     data = {**body.model_dump(), "user_id": member["user_id"], "updated_at": now_iso()}
+    current = await db.profiles.find_one({"user_id": member["user_id"]}, {"_id": 0, "institution_id": 1, "institution": 1}) or {}
+    if current.get("institution_id"):
+        data["institution"] = current.get("institution", "")
     await db.profiles.update_one({"user_id": member["user_id"]}, {"$set": data}, upsert=True)
     return data
 
@@ -144,7 +151,7 @@ async def delete_master(kind: str, item_id: str, member: dict = Depends(current_
 
 # ---------- Berkas (logo) ----------
 @api.post("/uploads/logo")
-async def upload_logo(file: UploadFile = File(...), member: dict = Depends(current_member)):
+async def upload_logo(file: UploadFile = File(...), member: dict = Depends(any_member)):
     ext = (file.filename or "").rsplit(".", 1)[-1].lower()
     types = {"png": "image/png", "jpg": "image/jpeg", "jpeg": "image/jpeg"}
     if ext not in types:
@@ -166,7 +173,7 @@ async def upload_logo(file: UploadFile = File(...), member: dict = Depends(curre
 async def load_logo(path: str, user_id: str):
     if not path:
         return None, "image/png"
-    rec = await db.files.find_one({"storage_path": path, "user_id": user_id, "is_deleted": False}, {"_id": 0})
+    rec = await db.files.find_one({"storage_path": path, "is_deleted": False, "$or": [{"user_id": user_id}, {"shared": True}]}, {"_id": 0})
     if not rec:
         return None, "image/png"
     try:
@@ -178,7 +185,7 @@ async def load_logo(path: str, user_id: str):
 
 
 @api.get("/files/{path:path}")
-async def get_file(path: str, member: dict = Depends(current_member)):
+async def get_file(path: str, member: dict = Depends(any_member)):
     data, ctype = await load_logo(path, member["user_id"])
     if data is None:
         raise HTTPException(404, "Berkas tidak ditemukan")
@@ -211,7 +218,15 @@ async def list_rps(q: str = "", level: str = "", member: dict = Depends(current_
 @api.post("/rps")
 async def create_rps(body: RpsCreate, member: dict = Depends(current_member)):
     settings = await get_settings()
-    base = default_rps(body.identity, settings["sks"], body.weeks)
+    profile = await db.profiles.find_one({"user_id": member["user_id"]}, {"_id": 0}) or {}
+    inst = await db.institutions.find_one({"id": profile.get("institution_id") or "-", "status": "approved"}, {"_id": 0}) or {}
+    address = ", ".join(x for x in [inst.get("address"), inst.get("city"), inst.get("province")] if x)
+    ident = dict(body.identity)
+    for k, v in (("institution", inst.get("name")), ("logo_path", inst.get("logo_path")), ("institution_address", address),
+                 ("faculty", profile.get("faculty")), ("study_program", profile.get("study_program"))):
+        if v and not ident.get(k):
+            ident[k] = v
+    base = default_rps(ident, settings["sks"], body.weeks)
     base["cpl"] = [{"code": str(c.get("code", "")), "description": str(c.get("description", ""))} for c in body.cpl if c.get("description") or c.get("code")]
     for k in ("authorization", "endorsement"):
         val = getattr(body, k)
@@ -365,7 +380,7 @@ async def get_job(job_id: str, member: dict = Depends(current_member)):
     job = await db.ai_jobs.find_one({"id": job_id, "user_id": member["user_id"]}, {"_id": 0})
     if not job:
         raise HTTPException(404, "Proses tidak ditemukan")
-    if member.get("role") != "admin":
+    if member.get("role") not in ADMIN_ROLES:
         job.pop("model", None)
     return job
 
@@ -443,7 +458,7 @@ def _mask(key: str) -> str:
 
 
 @api.get("/admin/settings")
-async def admin_get_settings(admin: dict = Depends(require_role("admin"))):
+async def admin_get_settings(admin: dict = Depends(require_role("super_admin"))):
     s = await get_settings()
     own = s.get("gemini_api_key") or ""
     providers = [{**{k: v for k, v in p.items() if k != "api_key"}, "api_key_masked": _mask(p.get("api_key") or ""),
@@ -469,7 +484,7 @@ class SettingsIn(BaseModel):
 
 
 @api.put("/admin/settings")
-async def admin_put_settings(body: SettingsIn, admin: dict = Depends(require_role("admin"))):
+async def admin_put_settings(body: SettingsIn, admin: dict = Depends(require_role("super_admin"))):
     current = await get_settings()
     upd = {k: v for k, v in body.model_dump().items() if v is not None and k not in ("gemini_api_key", "clear_api_key", "providers")}
     if body.providers:
@@ -501,7 +516,7 @@ async def admin_put_settings(body: SettingsIn, admin: dict = Depends(require_rol
 
 
 @api.post("/admin/test-ai")
-async def admin_test_ai(provider: str = "", admin: dict = Depends(require_role("admin"))):
+async def admin_test_ai(provider: str = "", admin: dict = Depends(require_role("super_admin"))):
     settings = await get_settings()
     try:
         out, used = await call_ai('Balas hanya dengan JSON {"status":"ok","pesan":"Koneksi berhasil"}', {**settings, "max_retries": 1}, f"test-{new_id()}", only=provider or None)
@@ -529,20 +544,21 @@ class RoleIn(BaseModel):
 
 
 @api.patch("/users/{user_id}/role")
-async def set_role(user_id: str, body: RoleIn, admin: dict = Depends(require_role("admin"))):
+async def set_role(user_id: str, body: RoleIn, admin: dict = Depends(require_role("super_admin"))):
     if body.role not in ROLES or RANK[body.role] > RANK[admin["role"]]:
         raise HTTPException(403, "Akses tidak diizinkan")
     target = await db.users.find_one({"user_id": user_id, **IN_ENV}, {"_id": 0})
     if target is None:
         raise HTTPException(404, "Pengguna tidak ditemukan")
-    if (effective_role(target.get("role")) == "admin" and body.role != "admin"
-            and await db.users.count_documents({"role": "admin", **IN_ENV}) <= 1):
-        raise HTTPException(409, "Minimal harus ada satu administrator")
+    if (effective_role(target.get("role")) == "super_admin" and body.role != "super_admin"
+            and await db.users.count_documents({"role": "super_admin", **IN_ENV}) <= 1):
+        raise HTTPException(409, "Minimal harus ada satu Super Administrator")
     await db.users.update_one({"user_id": user_id}, {"$set": {"role": body.role}})
     return {"user_id": user_id, "role": body.role}
 
 
 app.include_router(api)
+app.include_router(reg_router)
 app.include_router(clerk_router)
 app.add_middleware(CORSMiddleware, allow_credentials=True, allow_origins=os.environ.get("CORS_ORIGINS", "*").split(","),
                    allow_methods=["*"], allow_headers=["*"])
@@ -554,6 +570,12 @@ async def startup():
     from core import RETIRED_ROLES
     for old, new in RETIRED_ROLES.items():
         await db.users.update_many({"role": old}, {"$set": {"role": new}})
+    if not await db.migrations.find_one({"id": "multi_institution_v1"}):
+        admins = [e.strip().lower() for e in os.environ.get("ADMIN_EMAIL", "").split(",") if e.strip()]
+        for e in admins:
+            await db.users.update_many({"role": "admin", "email": {"$regex": f"^{re.escape(e)}$", "$options": "i"}}, {"$set": {"role": "super_admin"}})
+        await db.users.update_many({"role": "dosen"}, {"$set": {"role": "pendaftar"}})
+        await db.migrations.insert_one({"id": "multi_institution_v1", "at": now_iso()})
     await db.ai_jobs.update_many({"status": {"$in": ["pending", "running"]}},
                                  {"$set": {"status": "error", "error": "Proses terputus karena server dimulai ulang. Silakan ulangi.", "updated_at": now_iso()}})
     try:
