@@ -1,0 +1,37 @@
+{
+  "summary": "Retest of the Gemini model-chain fallback fix. ROOT CAUSE CONFIRMED in backend logs: gemini-3-flash-preview first returns 503 ServiceUnavailable, then 429 RateLimitError per-day (classified 'daily'), so the chain moves on to gemini-3.5-flash, which succeeds. Backend (new file tests/test_gemini_fallback.py, 7/7 pass): /api/admin/test-ai returns ok=true, model='gemini-3.5-flash', primary_model='gemini-3-flash-preview' (about 6s). With bad settings (gemini_model='model-tidak-ada', fallback_model='', available_models=['model-tidak-ada']), test-ai returns ok=false and the Indonesian message 'Gemini gagal merespons (model-tidak-ada: notfound). Periksa model di Pengaturan Sistem, lalu coba lagi.' There is no crash and no retry on 404. Settings were then restored exactly. Clamps work: daily_quota_per_user 0 -> 1, max_retries 0 -> 1 and 99 -> 5, persisted on GET, then restored to 15000/3. Generation on a fresh TEST RPS: description (16s), materials (16s), assessment (12s, sum 100) and uts (28s, 5 questions, sum 100) all reached status 'done', with job.model='gemini-3.5-flash' and content applied in GET /api/rps/{id}. Frontend (dosen1, 1920x1080): in section D, 'Generate dengan AI' -> Jalankan shows the toast 'Hasil Gemini AI telah diterapkan...' after 14s, and the description is filled (1041 chars). No console errors. Regression passed: weekly-sub-picker-{i} (16 rendered, picking Sub-CPMK-1.1 shows the chip and fills the text), coverage-plan warning ('Sub-CPMK belum terjadwal: Sub-CPMK-2.1'), weight-sync-panel with guess-component-btn (assigned Kuis/Tugas/UTS from keywords), sync-i-from-h-btn (I becomes equal to H, status 'Sama') and sync-h-to-i-btn, uts-q-0-cpmk-picker (4 options, CPMK-1 chip), and coverage-exam ('CPMK belum diukur: CPMK-2'). Total Gemini calls: 6 successful plus failed primary attempts. test_rps_core.py: 28/30 pass. The 2 failures are caused by data, not code: the test admin account admin+clerk_test@example.com now has role 'dosen' in db.users.",
+  "backend_issues": {
+    "critical": [],
+    "minor": [
+      {"endpoint": "test account data", "issue": "admin+clerk_test@example.com (user_3N3vaQ4QvQ2pkrk8tcocgctCOZa) has role 'dosen' in db.users, but test_credentials.md says admin. As a result, TestAuth::test_me and TestAdmin::test_admin_settings in test_rps_core.py fail with 403. I did not change it. For admin tests I used a temporary TEST admin (t1admin+clerk_test@example.com), which I deleted from the db and from Clerk afterwards. Main agent: restore the role or update the credentials file."},
+      {"endpoint": "ai_service._classify", "issue": "The bare substring checks '429' and '503' match any digits in an error message. Locally: 'tokens=14290' was classified as rate, and 'request id 5034' as busy. Match on '\"code\": 429' / 'RateLimitError' / 'ServiceUnavailableError' instead."},
+      {"endpoint": "ai_service.call_gemini", "issue": "Every job still spends 1–2 calls (about 3–8s) on the primary model, which is already over its daily quota (503 first, then a daily 429). Consider caching 'daily-exhausted' models in memory until UTC midnight, or the reset time, and skipping them."},
+      {"endpoint": "ai_service._try_model", "issue": "The worst case is unbounded in practice: the 240s timeout x up to 3 attempts x 5 models can be over 1 hour if Google hangs. Consider an overall deadline per job."}
+    ]
+  },
+  "frontend_issues": {
+    "ui_bugs": [],
+    "integration_issues": [],
+    "design_issues": [
+      {"screen": "Editor H weight-sync panel", "issues": ["'Tetapkan komponen otomatis' does nothing visible (no toast) when no keyword matches, e.g. rows with 'Materi 1'. A short info toast would help.", "The 'Komponen Penilaian' column of the weekly table is cut off at the right at 1920px and needs a horizontal scroll"]}
+    ]
+  },
+  "test_report_links": ["/app/backend/tests/test_gemini_fallback.py", "/app/test_reports/pytest/fallback_admin.xml", "/app/test_reports/pytest/fallback_gen.xml", "/app/test_reports/pytest/core_it2.xml"],
+  "action_items": [
+    "Restore role admin for admin+clerk_test@example.com (or update /app/memory/test_credentials.md): it is currently 'dosen', so the admin tests fail with 403",
+    "Tighten _classify: avoid bare '429'/'503' substring matches",
+    "Optional: skip models that already hit the daily quota until reset; add an overall deadline per job"
+  ],
+  "critical_code_review_comments": [
+    "_classify: the digit substring checks can misclassify unrelated errors",
+    "call_gemini: no per-job overall timeout across the model chain",
+    "admin_test_ai on failure returns model=settings.gemini_model, not the models tried (the detail is in the error text, which is acceptable)"
+  ],
+  "updated_files": ["/app/backend/tests/test_gemini_fallback.py"],
+  "success_rate": {"backend": "100% of the fallback suite (7/7); core 28/30 (2 failures caused by the test-admin role data)", "frontend": "100%"},
+  "seed_data_creation": "Temporary: TEST_Fallback RPS and TEST_UI Fallback RPS (deleted by id), and TEST admin user t1admin+clerk_test@example.com (deleted from db.users and Clerk). Settings were restored to gemini_model=gemini-3-flash-preview, fallback_model=gemini-3.5-flash, available_models=[5 listed], daily_quota_per_user=15000, max_retries=3 (verified in db). Customer user_3N3xedqiLpSXWMVbWmKQqvvXYZK: data not touched.",
+  "retest_needed": false,
+  "should_main_agent_self_test": true,
+  "context_for_next_testing_agent": "Run the fallback tests serially: T1_ADMIN_EMAIL=<admin test email> pytest tests/test_gemini_fallback.py -n 0 -s. The fixture restores settings in teardown. Clerk tickets are single-use, so generate a new one for each browser session. gemini-3-flash-preview was over its daily free quota on 2026-12-07; gemini-3.5-flash is serving.",
+  "rca of the issue": "Customer error 'Layanan Gemini sedang tidak tersedia': the primary gemini-3-flash-preview hit the daily free-tier limit (20/day) and returned 503 high-demand. The old code had only one fallback. Fix verified: the chain [primary, fallback, ...available_models] skips daily/404 models and returns the model used. All sections now complete with gemini-3.5-flash. I could not reproduce in the customer's own admin session (Google login only), so I reproduced with test accounts on fresh TEST RPS documents."
+}

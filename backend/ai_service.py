@@ -216,10 +216,10 @@ def _classify(msg: str) -> str:
         return "auth"
     if "notfounderror" in m or "not_found" in m or '"code": 404' in m:
         return "notfound"
-    if "429" in m or "resource_exhausted" in m or "ratelimit" in m:
+    if '"code": 429' in m or "resource_exhausted" in m or "ratelimiterror" in m:
         flat = m.replace("_", "").replace(" ", "")
         return "daily" if ("perday" in flat or "limit: 0" in m) else "rate"
-    if "503" in m or "unavailable" in m or "overloaded" in m or "high demand" in m:
+    if '"code": 503' in m or "serviceunavailable" in m or '"unavailable"' in m or "overloaded" in m or "high demand" in m:
         return "busy"
     return "other"
 
@@ -264,13 +264,22 @@ class _ModelFailed(Exception):
         self.kind = kind
 
 
+_EXHAUSTED: dict = {}
+
+
+def _today() -> str:
+    return datetime.now(timezone.utc).date().isoformat()
+
+
 async def call_gemini(prompt: str, settings: dict, session: str) -> tuple[str, str]:
     """Coba model utama lalu model cadangan secara berurutan; kembalikan (teks, model yang dipakai)."""
     key = resolve_gemini_key(settings)
     if not key:
         raise AIError("API Key Gemini belum diatur. Minta administrator mengisinya di menu Pengaturan Sistem.")
     kinds = {}
-    for model in model_chain(settings):
+    chain = model_chain(settings)
+    fresh = [m for m in chain if _EXHAUSTED.get((key[-6:], m)) != _today()]
+    for model in fresh or chain:
         try:
             text = await _try_model(key, model, prompt, settings, session)
             if kinds:
@@ -278,6 +287,8 @@ async def call_gemini(prompt: str, settings: dict, session: str) -> tuple[str, s
             return text, model
         except _ModelFailed as exc:
             kinds[model] = exc.kind
+            if exc.kind == "daily":
+                _EXHAUSTED[(key[-6:], model)] = _today()
             if exc.kind == "auth":
                 raise AIError("API Key Gemini tidak valid atau tidak memiliki akses. Periksa API Key di Pengaturan Sistem.")
     detail = ", ".join(f"{m}: {k}" for m, k in kinds.items())

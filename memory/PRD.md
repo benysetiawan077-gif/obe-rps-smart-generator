@@ -28,6 +28,10 @@ Aplikasi web untuk dosen Indonesia menyusun, mengembangkan, mengelola, dan menge
 - Indikator cakupan: Sub-CPMK belum terjadwal, CPMK belum diukur ujian; aturan baru di pemeriksaan kualitas
 - AI: rencana mingguan mengembalikan kode Sub-CPMK & komponen, bobot disesuaikan ke target I; rancangan penilaian mengikuti jumlah bobot H
 
+## Iterasi 3 (2026-12-07) — Perbaikan AI gagal
+- Penyebab: model utama gemini-3-flash-preview kena batas harian free tier (20/hari) + 503 "high demand" dari Google
+- Perbaikan: rantai model otomatis [model utama, cadangan, daftar model], model yang kuota hariannya habis dilewati sampai hari berganti (UTC), pesan galat spesifik, model yang dipakai dicatat di job; kuota/retry admin dibatasi minimal
+
 ## Backlog
 - P1 (admin): nonaktifkan akun, kuota per dosen, pemakaian AI per dosen, log aktivitas, batasi domain email
 - P1: Penanda "(perlu verifikasi)" otomatis pada referensi AI; template alternatif; impor CPL dari Excel
