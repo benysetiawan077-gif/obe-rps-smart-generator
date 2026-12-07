@@ -30,7 +30,7 @@ export const AiButton = ({ label = "Generate dengan AI", onRun, busy, withCount,
         <Button size="sm" disabled={busy} data-testid={testid || "ai-generate-section-btn"}
           className={`bg-gradient-to-r from-[#7F0020] to-[#9E1B32] text-white hover:opacity-90 border border-[#D4AF37]/60 ${busy ? "ai-pulse" : ""}`}>
           {busy ? <Loader2 className="w-4 h-4 mr-1.5 animate-spin" /> : <Sparkles className="w-4 h-4 mr-1.5 text-[#F3E5AB]" />}
-          {busy ? "Gemini sedang menyusun…" : label}
+          {busy ? "Asisten AI sedang menyusun…" : label}
         </Button>
       </PopoverTrigger>
       <PopoverContent className="w-80 bg-white" align="end">

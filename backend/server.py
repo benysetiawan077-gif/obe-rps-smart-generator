@@ -81,7 +81,7 @@ async def me(member: dict = Depends(current_member)):
     profile = await db.profiles.find_one({"user_id": member["user_id"]}, {"_id": 0}) or {}
     settings = await get_settings()
     return {"user_id": member["user_id"], "role": member["role"], "email": member.get("email"), "name": member.get("name"),
-            "profile": profile, "ai_ready": bool(active_provider(settings)), "model": active_provider(settings),
+            "profile": profile, "ai_ready": bool(active_provider(settings)), "model": active_provider(settings) if member.get("role") == "admin" else "",
             "sks": settings.get("sks")}
 
 
@@ -365,6 +365,8 @@ async def get_job(job_id: str, member: dict = Depends(current_member)):
     job = await db.ai_jobs.find_one({"id": job_id, "user_id": member["user_id"]}, {"_id": 0})
     if not job:
         raise HTTPException(404, "Proses tidak ditemukan")
+    if member.get("role") != "admin":
+        job.pop("model", None)
     return job
 
 
@@ -385,7 +387,7 @@ async def ai_usage(member: dict = Depends(current_member)):
     except AIError:
         limit = int(settings.get("daily_quota_per_user", 150))
         used = limit
-    return {"used": used, "limit": limit, "model": settings.get("gemini_model"), "ai_ready": bool(resolve_gemini_key(settings))}
+    return {"used": used, "limit": limit, "ai_ready": bool(resolve_gemini_key(settings))}
 
 
 # ---------- Pratinjau & ekspor ----------

@@ -328,5 +328,9 @@ def build_docx(rps: dict, logo_bytes: bytes | None = None) -> bytes:
 
     add_page_number_footer(doc, f"{i.get('institution') or '[NAMA PERGURUAN TINGGI]'}  |  RPS {i.get('course_name') or ''}".strip())
     out = io.BytesIO()
+    cp = doc.core_properties
+    cp.author = cp.last_modified_by = "OBE-RPS SMART GENERATOR"
+    cp.comments = cp.keywords = ""
+    cp.title = f"RPS {_s(i.get('course_name'))}".strip()
     doc.save(out)
     return out.getvalue()

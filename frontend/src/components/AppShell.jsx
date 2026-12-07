@@ -29,9 +29,9 @@ const AiStatus = ({ me }) => (
   <div className="rounded-lg border border-[#E5E7EB] bg-white p-3 text-xs" data-testid="ai-status-card">
     <div className="flex items-center gap-2 font-semibold text-[#1A1A1A]">
       <span className={`w-2 h-2 rounded-full ${me?.ai_ready ? "bg-green-600" : "bg-amber-500"}`} />
-      {me?.ai_ready ? "AI aktif" : "AI belum tersedia"}
+      {me?.ai_ready ? "Asisten AI aktif" : "Asisten AI belum tersedia"}
     </div>
-    <div className="text-[#6B7280] mt-1 truncate">{me?.ai_ready ? me.model : "Periksa API Key / kuota di Pengaturan Sistem"}</div>
+    <div className="text-[#6B7280] mt-1 truncate">{me?.role === "admin" ? (me?.ai_ready ? me.model : "Periksa Pengaturan Sistem") : (me?.ai_ready ? "Generator Cerdas siap digunakan" : "Coba lagi beberapa saat lagi")}</div>
   </div>
 );
 

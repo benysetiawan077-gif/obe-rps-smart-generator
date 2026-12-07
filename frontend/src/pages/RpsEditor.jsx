@@ -81,7 +81,7 @@ export default function RpsEditor() {
   const gen = async (section, opts = {}) => {
     const key = section === "question" ? `question-${opts.exam}-${opts.index}` : section;
     setBusy(key);
-    try { await runSection(section, opts); toast.success(section === "quality" ? "Pemeriksaan kualitas selesai" : "Hasil Gemini AI telah diterapkan. Silakan periksa dan sunting."); }
+    try { await runSection(section, opts); toast.success(section === "quality" ? "Pemeriksaan kualitas selesai" : "Hasil Asisten AI telah diterapkan. Silakan periksa dan sunting."); }
     catch (e) { toast.error(e.message || errMsg(e)); } finally { setBusy(null); }
   };
 

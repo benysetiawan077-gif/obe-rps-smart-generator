@@ -36,7 +36,7 @@ export default function AiTools() {
   return (
     <div className="p-4 sm:p-8 max-w-7xl mx-auto">
       <h1 className="font-serif-display text-3xl font-bold">Alat AI Akademik</h1>
-      <p className="text-sm text-[#6B7280] mt-1">Kembangkan perangkat pembelajaran pendukung dengan Gemini AI. Hasil tersimpan otomatis di riwayat.</p>
+      <p className="text-sm text-[#6B7280] mt-1">Kembangkan perangkat pembelajaran pendukung dengan Asisten AI. Hasil tersimpan otomatis di riwayat.</p>
       <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-6 gap-3 mt-6">
         {TOOLS.map(([k, l, I]) => (
           <button key={k} onClick={() => setTool(k)} data-testid={`ai-tool-${k}`} className={`rounded-xl border-2 p-4 text-left transition-colors ${tool === k ? "border-[#7F0020] bg-[#FFF1F2]" : "bg-white border-[#E5E7EB] hover:border-[#D4AF37]"}`}>
@@ -52,7 +52,7 @@ export default function AiTools() {
               <SelectContent>{Object.entries(LEVELS).map(([k, v]) => <SelectItem key={k} value={k}>{v.label}</SelectItem>)}</SelectContent></Select></div>
           <Field label="Konteks tambahan (CPMK, jumlah, karakter kelas)" textarea rows={5} value={f.context} onChange={(v) => setF({ ...f, context: v })} testid="ai-tool-context-input" />
           <Button className={`w-full bg-gradient-to-r from-[#7F0020] to-[#9E1B32] ${busy ? "ai-pulse" : ""}`} disabled={busy} onClick={run} data-testid="ai-tool-run-btn">
-            {busy ? <Loader2 className="w-4 h-4 mr-2 animate-spin" /> : <Sparkles className="w-4 h-4 mr-2 text-[#F3E5AB]" />}{busy ? "Gemini sedang menyusun…" : "Hasilkan"}
+            {busy ? <Loader2 className="w-4 h-4 mr-2 animate-spin" /> : <Sparkles className="w-4 h-4 mr-2 text-[#F3E5AB]" />}{busy ? "Asisten AI sedang menyusun…" : "Hasilkan"}
           </Button>
         </div>
         <div className="lg:col-span-8 bg-white rounded-xl border p-5 sm:p-7 min-h-[300px]" data-testid="ai-tool-result">
@@ -64,7 +64,7 @@ export default function AiTools() {
               </div>
               <div className="md text-sm text-[#374151]"><ReactMarkdown>{result.content}</ReactMarkdown></div>
             </>
-          ) : <div className="h-full grid place-items-center text-sm text-[#6B7280] text-center">{busy ? "Gemini sedang menganalisis kebutuhan dan menyusun materi…" : "Pilih alat, isi topik, lalu klik Hasilkan."}</div>}
+          ) : <div className="h-full grid place-items-center text-sm text-[#6B7280] text-center">{busy ? "Asisten AI sedang menganalisis kebutuhan dan menyusun materi…" : "Pilih alat, isi topik, lalu klik Hasilkan."}</div>}
         </div>
       </div>
       <h2 className="font-serif-display text-lg font-bold mt-10 mb-3">Riwayat Hasil AI</h2>

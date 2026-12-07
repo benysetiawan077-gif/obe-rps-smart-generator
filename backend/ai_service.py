@@ -446,9 +446,10 @@ async def call_ai(prompt: str, settings: dict, session: str, only: str | None = 
             _mark(pid, False, exc.kind, manual=bool(only))
             tried[pid] = exc.kind
     detail = "; ".join(f"{PROVIDER_NAMES[k]}: {KIND_TEXT.get(v, v)}" for k, v in tried.items()) or "tidak ada provider aktif"
+    log.warning("AI providers failed: %s", detail)
     if set(tried.values()) <= {"daily", "rate", "cooldown", "paid", "nokey", "busy", "timeout"} and tried:
-        raise AIError(f"Semua penyedia AI sedang terbatas ({detail}). Hasil kerja Anda aman; coba lagi beberapa saat lagi.")
-    raise AIError(f"AI gagal merespons ({detail}). Periksa Pengaturan Sistem › Penyedia AI.")
+        raise AIError(f"Semua penyedia AI sedang terbatas. Hasil kerja Anda aman; coba lagi beberapa saat lagi.")
+    raise AIError("Asisten AI belum dapat merespons. Silakan coba lagi beberapa saat lagi atau hubungi administrator.")
 
 
 async def check_quota(user_id: str, settings: dict):

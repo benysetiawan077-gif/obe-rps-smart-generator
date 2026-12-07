@@ -115,7 +115,7 @@ export const GenerateAllDialog = ({ open, onOpenChange, runSection, hasCpl }) =>
   return (
     <Dialog open={open} onOpenChange={(v) => !running && onOpenChange(v)}>
       <DialogContent className="bg-white max-w-lg" data-testid="generate-all-dialog">
-        <DialogHeader><DialogTitle className="font-serif-display text-[#7F0020]">Susun Seluruh RPS dengan Gemini AI</DialogTitle></DialogHeader>
+        <DialogHeader><DialogTitle className="font-serif-display text-[#7F0020]">Susun Seluruh RPS dengan Asisten AI</DialogTitle></DialogHeader>
         <p className="text-sm text-[#6B7280]">AI menyusun bagian secara bertahap sesuai jenjang. Setiap hasil langsung tersimpan; jika terjadi gangguan, lanjutkan dari bagian yang gagal.</p>
         {hasCpl && <label className="flex items-center gap-2 text-sm"><input type="checkbox" checked={skipCpl} disabled={running} onChange={(e) => setSkipCpl(e.target.checked)} data-testid="skip-cpl-checkbox" />Pertahankan CPL yang sudah saya isi (lewati analisis CPL)</label>}
         <Progress value={(done / steps.length) * 100} className="h-2" />
@@ -128,7 +128,7 @@ export const GenerateAllDialog = ({ open, onOpenChange, runSection, hasCpl }) =>
           ))}
         </div>
         <Button className="bg-[#7F0020] hover:bg-[#5B0017]" disabled={running} onClick={() => start(0)} data-testid="wizard-generate-btn">
-          {running ? "Gemini sedang menyusun… (beberapa menit)" : done ? "Lanjutkan / ulangi yang gagal" : "Mulai susun seluruh RPS"}
+          {running ? "Asisten AI sedang menyusun… (beberapa menit)" : done ? "Lanjutkan / ulangi yang gagal" : "Mulai susun seluruh RPS"}
         </Button>
       </DialogContent>
     </Dialog>

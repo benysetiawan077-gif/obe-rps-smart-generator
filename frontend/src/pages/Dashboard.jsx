@@ -28,7 +28,7 @@ export default function Dashboard() {
           <div className="lg:col-span-8">
             <p className="text-xs uppercase tracking-[0.2em] text-[#F3E5AB]">Ruang kerja dosen</p>
             <h1 className="font-serif-display text-3xl sm:text-4xl lg:text-5xl font-bold mt-3 leading-tight" data-testid="dashboard-greeting">Selamat datang, {name}</h1>
-            <p className="mt-3 text-white/80 max-w-xl text-sm sm:text-base">Susun RPS berbasis OBE lengkap A–P, termasuk rubrik dan naskah soal UTS/UAS, dengan bantuan Gemini AI.</p>
+            <p className="mt-3 text-white/80 max-w-xl text-sm sm:text-base">Susun RPS berbasis OBE lengkap A–P, termasuk rubrik dan naskah soal UTS/UAS, dengan bantuan Asisten AI.</p>
           </div>
           <div className="lg:col-span-4 flex flex-wrap gap-3 lg:justify-end">
             <Button onClick={() => nav("/rps/baru")} className="bg-[#D4AF37] text-[#5B0017] hover:bg-[#F3E5AB] rounded-full px-6" data-testid="create-rps-modal-trigger"><FilePlus2 className="w-4 h-4 mr-2" />Buat RPS Baru</Button>
@@ -39,7 +39,7 @@ export default function Dashboard() {
 
       {me && !me.ai_ready && (
         <div className="rounded-xl border border-amber-200 bg-amber-50 p-4 text-sm text-amber-900" data-testid="ai-not-ready-alert">
-          Gemini AI belum aktif. {me.role === "admin" ? <Link to="/admin" className="underline font-semibold">Isi API Key Gemini di Pengaturan Sistem</Link> : "Hubungi administrator untuk mengaktifkan API Key Gemini."} Penyusunan manual tetap dapat dilakukan.
+          Asisten AI belum tersedia. {me.role === "admin" ? <Link to="/admin" className="underline font-semibold">Periksa Pengaturan Sistem</Link> : "Silakan coba lagi beberapa saat lagi atau hubungi administrator."} Penyusunan manual tetap dapat dilakukan.
         </div>
       )}
 

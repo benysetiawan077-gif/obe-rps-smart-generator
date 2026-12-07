@@ -4,7 +4,7 @@ import { ArrowRight, ClipboardCheck, FileSpreadsheet, Layers, ScrollText, Sparkl
 const FEATURES = [
   { icon: Layers, t: "Struktur A–P sesuai template", d: "Identitas hingga naskah soal UTS/UAS mengikuti template RPS resmi Anda." },
   { icon: Target, t: "Keselarasan OBE", d: "Profil Lulusan → CPL → CPMK → Sub-CPMK → aktivitas → penilaian dalam satu alur." },
-  { icon: Sparkles, t: "Asisten Gemini AI", d: "Rumuskan CPMK, rencana 16 pertemuan, rubrik, dan soal sesuai jenjang S1/S2/S3." },
+  { icon: Sparkles, t: "AI RPS Assistant", d: "Rumuskan CPMK, rencana 16 pertemuan, rubrik, dan soal sesuai jenjang S1/S2/S3." },
   { icon: ClipboardCheck, t: "Pemeriksaan kualitas", d: "Cek konsistensi bobot 100%, pemetaan, dan kualitas rumusan secara otomatis." },
   { icon: ScrollText, t: "Ekspor Word & PDF", d: "Dokumen yang dapat diedit, rapi, dengan tabel panjang yang tetap utuh." },
   { icon: FileSpreadsheet, t: "Arsip & duplikasi", d: "Simpan, gandakan RPS semester lalu, dan pulihkan riwayat perubahan." },
@@ -54,7 +54,7 @@ export default function Landing() {
           ))}
         </div>
       </section>
-      <footer className="border-t py-8 text-center text-xs text-[#6B7280]">OBE-RPS Smart Generator · Seluruh hasil AI dapat diperiksa dan disunting oleh dosen.</footer>
+      <footer className="border-t py-8 text-center text-xs text-[#6B7280]">OBE-RPS Smart Generator · Seluruh hasil AI dapat diperiksa dan disunting oleh dosen. · <Link to="/privasi" className="underline" data-testid="privacy-link">Kebijakan Privasi</Link></footer>
     </div>
   );
 }

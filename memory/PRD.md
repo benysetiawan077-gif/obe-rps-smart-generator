@@ -38,6 +38,12 @@ Aplikasi web untuk dosen Indonesia menyusun, mengembangkan, mengelola, dan menge
 - Admin: kartu "Penyedia AI & Fallback Otomatis" (aktif/nonaktif, prioritas, model, API key, uji per provider, status)
 - Kunci: GROQ_API_KEY, OPENROUTER_API_KEY di env (opsional ditimpa dari admin)
 
+## Iterasi 5 (2026-12-07) — Rebranding
+- Semua teks UI dosen memakai "Asisten AI / AI RPS Assistant / Generator Cerdas"; nama provider/model hanya di /admin
+- /api/me, /api/ai/jobs/{id}, kuota: model disembunyikan untuk non-admin; pesan error AI generik (detail hanya di log)
+- Metadata DOCX: author "OBE-RPS SMART GENERATOR", title "RPS <mata kuliah>"
+- Halaman publik /privasi (menyebut Gemini, Groq, OpenRouter secara transparan), tautan di footer landing
+
 ## Backlog
 - P1 (admin): nonaktifkan akun, kuota per dosen, pemakaian AI per dosen, log aktivitas, batasi domain email
 - P1: Penanda "(perlu verifikasi)" otomatis pada referensi AI; template alternatif; impor CPL dari Excel

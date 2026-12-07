@@ -78,7 +78,7 @@ export default function NewRps() {
   return (
     <div className="p-4 sm:p-8 max-w-5xl mx-auto">
       <h1 className="font-serif-display text-3xl font-bold">Buat RPS Baru</h1>
-      <p className="text-sm text-[#6B7280] mt-1">Lengkapi informasi dasar; Gemini AI akan membantu menyusun bagian A–P.</p>
+      <p className="text-sm text-[#6B7280] mt-1">Lengkapi informasi dasar; Asisten AI akan membantu menyusun bagian A–P.</p>
       <div className="flex gap-2 mt-6 mb-6 overflow-x-auto">
         {STEPS.map((s, i) => (
           <button key={s} onClick={() => setStep(i)} data-testid={`wizard-tab-${i}`} className={`flex items-center gap-2 px-3 py-2 rounded-full text-sm whitespace-nowrap border transition-colors ${i === step ? "bg-[#7F0020] text-white border-[#7F0020]" : i < step ? "bg-[#FEFCE8] border-[#F3E5AB]" : "bg-white"}`}>
@@ -139,7 +139,7 @@ export default function NewRps() {
           <div className="grid md:grid-cols-2 gap-5" data-testid="wizard-step-start">
             <button disabled={creating} onClick={() => create(true)} className="text-left rounded-xl border-2 border-[#7F0020] bg-[#7F0020] text-white p-6 hover:bg-[#5B0017] transition-colors disabled:opacity-60" data-testid="wizard-create-ai-btn">
               <Sparkles className="w-7 h-7 text-[#D4AF37]" /><p className="font-serif-display text-xl font-bold mt-3">Susun lengkap dengan AI</p>
-              <p className="text-sm text-white/80 mt-2">Gemini menyusun bagian C–P secara bertahap. Anda dapat memeriksa dan menyunting seluruh hasil.</p>
+              <p className="text-sm text-white/80 mt-2">Asisten AI menyusun bagian C–P secara bertahap. Anda dapat memeriksa dan menyunting seluruh hasil.</p>
             </button>
             <button disabled={creating} onClick={() => create(false)} className="text-left rounded-xl border-2 p-6 hover:border-[#D4AF37] transition-colors disabled:opacity-60" data-testid="wizard-create-manual-btn">
               <SquarePen className="w-7 h-7 text-[#7F0020]" /><p className="font-serif-display text-xl font-bold mt-3">Susun bertahap</p>

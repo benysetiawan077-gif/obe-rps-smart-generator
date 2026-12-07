@@ -13,6 +13,7 @@ import MasterData from "@/pages/MasterData";
 import AiTools from "@/pages/AiTools";
 import Profile from "@/pages/Profile";
 import AdminSettings from "@/pages/AdminSettings";
+import Privacy from "@/pages/Privacy";
 
 const AuthPage = ({ children }) => (
   <div className="min-h-screen grid lg:grid-cols-2 bg-white">
@@ -20,7 +21,7 @@ const AuthPage = ({ children }) => (
       <div className="font-serif-display text-2xl font-bold">OBE-RPS <span className="text-[#D4AF37]">Smart Generator</span></div>
       <div>
         <p className="font-serif-display text-4xl leading-tight font-bold">Susun RPS berbasis OBE<br />dengan presisi akademik.</p>
-        <p className="mt-4 text-white/80 max-w-md">Generator RPS A–P, rencana 16 pertemuan, rubrik, serta naskah soal UTS/UAS — didukung Gemini AI.</p>
+        <p className="mt-4 text-white/80 max-w-md">Generator RPS A–P, rencana 16 pertemuan, rubrik, serta naskah soal UTS/UAS — dengan Generator Cerdas.</p>
       </div>
       <div className="text-xs text-white/60">Untuk dosen perguruan tinggi di Indonesia</div>
     </div>
@@ -51,6 +52,7 @@ function App() {
             <Route path="/alat-ai" element={<Protected><AiTools /></Protected>} />
             <Route path="/profil" element={<Protected><Profile /></Protected>} />
             <Route path="/admin" element={<Protected><AdminSettings /></Protected>} />
+            <Route path="/privasi" element={<Privacy />} />
             <Route path="*" element={<Navigate to="/" replace />} />
           </Routes>
         </ClerkAuthProvider>
